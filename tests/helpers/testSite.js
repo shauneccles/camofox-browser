@@ -114,6 +114,27 @@ function createTestApp() {
     `);
   });
   
+  // Records how long each key is held, keydown to keyup, in window.holds.
+  app.get('/key-holds', (req, res) => {
+    res.send(`
+      <!DOCTYPE html>
+      <html><head><title>Key holds</title></head>
+      <body>
+        <input type="text" id="input" />
+        <script>
+          window.holds = [];
+          const down = new Map();
+          const input = document.getElementById('input');
+          input.addEventListener('keydown', (e) => down.set(e.code + e.key, performance.now()));
+          input.addEventListener('keyup', (e) => {
+            const t = down.get(e.code + e.key);
+            if (t !== undefined) window.holds.push(performance.now() - t);
+          });
+        </script>
+      </body></html>
+    `);
+  });
+
   // Page for Enter key test - redirects on Enter
   app.get('/enter', (req, res) => {
     res.send(`

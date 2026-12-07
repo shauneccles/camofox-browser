@@ -148,7 +148,7 @@ export const TOOL_DEFS = [
           description:
             'fill (default): set the value at once, needs ref or selector. keyboard: real key presses, one character at a time, for inputs that ignore fill (contenteditable, some framework inputs); ref/selector optional, types into the focused element if omitted',
         },
-        delay: { type: 'number', description: 'keyboard mode only: milliseconds between key presses (default 30)' },
+        delay: { type: 'number', description: 'keyboard mode only: milliseconds each key is held. Unset, each key is held for a varied time around 110 ms, as people type; 0 types at once' },
         pressEnter: { type: 'boolean', description: 'Press Enter after typing' },
       },
       required: ['tabId', 'text'],
