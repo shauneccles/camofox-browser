@@ -13,5 +13,7 @@ export function loadMcpConfig() {
     accessKey: (process.env.CAMOFOX_ACCESS_KEY || '').trim(),
     cookiesDir: process.env.CAMOFOX_COOKIES_DIR || join(os.homedir(), '.camofox', 'cookies'),
     allowedUserIds: (process.env.CAMOFOX_MCP_USER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    // Where a person sees the browser's display (the vnc plugin's noVNC page); camofox_sign_in hands it on.
+    viewerUrl: (process.env.CAMOFOX_VIEWER_URL || '').trim(),
   };
 }

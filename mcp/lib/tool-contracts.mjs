@@ -1,7 +1,7 @@
 /**
  * Canonical tool contracts for the camofox-browser REST API.
  *
- * Single source of truth shared by two hosts that expose the same 31 tools:
+ * Single source of truth shared by two hosts that expose the same 32 tools:
  *   - mcp/server.mjs   (stdio MCP server for Claude Code, Codex, agy, Cursor, opencode)
  *   - plugin.ts        (OpenClaw plugin)
  *
@@ -64,7 +64,7 @@ const SEARCH_MACROS = [
 ];
 
 /**
- * The 31 tools, identical schema for both hosts. Edit here and both update.
+ * The 32 tools, identical schema for both hosts. Edit here and both update.
  * @type {ToolDef[]}
  */
 export const TOOL_DEFS = [
@@ -280,6 +280,19 @@ export const TOOL_DEFS = [
       type: 'object',
       properties: { tabId: { type: 'string', description: 'Tab identifier' } },
       required: ['tabId'],
+    },
+  },
+  {
+    name: 'camofox_sign_in',
+    description:
+      'Hand a Camoufox window to a person, for a sign-in, a CAPTCHA or an approval only they can do. Keeps the profile\'s tabs alive and raises its newest window on the shared display until the minutes run out or done is sent; open the tab on the sign-in page with camofox_create_tab first. When the operator set CAMOFOX_VIEWER_URL, the reply carries viewer: the address where the person sees and drives the window (noVNC). Send done: true once they have finished, then carry on in the same tab.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        minutes: { type: 'number', description: 'How long the person has (above 0, at most 1440; default 30).' },
+        done: { type: 'boolean', description: 'End the sign-in: the profile goes back to the usual idle limits.' },
+      },
+      required: [],
     },
   },
   {
@@ -704,6 +717,16 @@ export function buildRequest(name, args, ctx) {
         responseKind: 'json',
         body: { userId },
       };
+    case 'camofox_sign_in':
+      return args.done === true || args.done === 'true'
+        ? { method: 'DELETE', path: `/sessions/${encodeURIComponent(userId)}/keepalive`, auth: 'accessKey', responseKind: 'json' }
+        : {
+            method: 'PUT',
+            path: `/sessions/${encodeURIComponent(userId)}/keepalive`,
+            auth: 'accessKey',
+            responseKind: 'json',
+            body: { minutes: args.minutes != null && args.minutes !== '' ? Number(args.minutes) : 30 },
+          };
     case 'camofox_ax':
       return {
         method: 'GET',
@@ -969,6 +992,10 @@ export async function runTool(name, args, ctx, baseUrl, config, io) {
       ? await buildCookieRequest(args, ctx, config)
       : buildRequest(name, args, ctx);
   const payload = await fetchSpec(baseUrl, spec, config, io);
+  // The keep-alive raises the window on a display nobody sees unless they are told where it is.
+  if (name === 'camofox_sign_in' && spec.method === 'PUT' && config.viewerUrl && payload && typeof payload === 'object') {
+    return { spec, payload: { ...payload, viewer: config.viewerUrl } };
+  }
   return { spec, payload };
 }
 

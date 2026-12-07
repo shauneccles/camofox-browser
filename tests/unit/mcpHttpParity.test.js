@@ -38,7 +38,7 @@ const INFRA_HTTP_ONLY = new Set([
   'POST /stop',
   'POST /pressure/cleanup',
   'DELETE /sessions/{userId}',
-  'PUT /sessions/{userId}/keepalive',
+  // camofox_sign_in reaches PUT; it reaches DELETE with done: true, which one call per tool here does not show.
   'DELETE /sessions/{userId}/keepalive',
   'GET /sessions/{userId}/traces',
   'GET /sessions/{userId}/traces/{filename}',

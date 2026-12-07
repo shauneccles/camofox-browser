@@ -91,8 +91,8 @@ afterEach(() => {
 
 // --- Schema sanity ----------------------------------------------------------
 describe('TOOL_DEFS', () => {
-  test('exposes exactly 31 tools', () => {
-    expect(TOOL_DEFS).toHaveLength(31);
+  test('exposes exactly 32 tools', () => {
+    expect(TOOL_DEFS).toHaveLength(32);
   });
 
   test('click accepts coordinates and semantic preconditions', () => {
@@ -164,6 +164,8 @@ describe('buildRequest', () => {
     ['camofox_evaluate', { tabId: 't1', expression: '1+1' }, { method: 'POST', path: '/tabs/t1/evaluate', auth: 'accessKey', kind: 'json' }],
     ['camofox_list_tabs', {}, { method: 'GET', path: '/tabs?userId=u1', auth: 'accessKey', kind: 'json' }],
     ['camofox_activate', { tabId: 't1' }, { method: 'POST', path: '/tabs/t1/activate', auth: 'accessKey', kind: 'json' }],
+    ['camofox_sign_in', {}, { method: 'PUT', path: '/sessions/u1/keepalive', auth: 'accessKey', kind: 'json' }],
+    ['camofox_sign_in', { done: true }, { method: 'DELETE', path: '/sessions/u1/keepalive', auth: 'accessKey', kind: 'json' }],
     ['camofox_ax', { tabId: 't1' }, { method: 'GET', path: '/tabs/t1/ax?userId=u1', auth: 'accessKey', kind: 'json' }],
     ['camofox_actionables', { tabId: 't1' }, { method: 'GET', path: '/tabs/t1/actionables?userId=u1', auth: 'accessKey', kind: 'json' }],
     ['camofox_actionables', { tabId: 't1', limit: 50 }, { method: 'GET', path: '/tabs/t1/actionables?userId=u1&limit=50', auth: 'accessKey', kind: 'json' }],
@@ -355,6 +357,41 @@ describe('fetchSpec (mock REST)', () => {
 });
 
 // --- runTool end-to-end: a few representative tools -------------------------
+describe('camofox_sign_in', () => {
+  test('keeps the profile alive for 30 minutes by default, or the minutes asked, and ends it with done', async () => {
+    const seen = [];
+    installFetch([{ match: () => true, respond: (r) => { seen.push(r); return { body: { ok: true, userId: 'u1', until: '2026-12-06T05:00:00.000Z' } }; } }]);
+    await runTool('camofox_sign_in', {}, CTX, BASE, cfg());
+    await runTool('camofox_sign_in', { minutes: 10 }, CTX, BASE, cfg());
+    await runTool('camofox_sign_in', { done: true }, CTX, BASE, cfg());
+    expect(seen.map((r) => [r.method, r.path, r.body ? JSON.parse(r.body) : undefined])).toEqual([
+      ['PUT', '/sessions/u1/keepalive', { minutes: 30 }],
+      ['PUT', '/sessions/u1/keepalive', { minutes: 10 }],
+      ['DELETE', '/sessions/u1/keepalive', undefined],
+    ]);
+    expect(seen.every((r) => r.headers.Authorization === 'Bearer ACCESS-KEY')).toBe(true);
+  });
+
+  test('the reply names where the person sees the window, when the operator said', async () => {
+    installFetch([{ match: () => true, respond: () => ({ body: { ok: true, userId: 'u1', until: '2026-12-06T05:00:00.000Z' } }) }]);
+    const viewerUrl = 'http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale';
+    const on = await runTool('camofox_sign_in', {}, CTX, BASE, cfg({ viewerUrl }));
+    expect(on.payload).toEqual({ ok: true, userId: 'u1', until: '2026-12-06T05:00:00.000Z', viewer: viewerUrl });
+    const off = await runTool('camofox_sign_in', {}, CTX, BASE, cfg());
+    expect(off.payload).not.toHaveProperty('viewer');
+    const done = await runTool('camofox_sign_in', { done: true }, CTX, BASE, cfg({ viewerUrl }));
+    expect(done.payload).not.toHaveProperty('viewer');
+  });
+
+  test('a profile from CAMOFOX_MCP_USER_IDS is escaped into the path, and an unlisted one refused', async () => {
+    let seen;
+    installFetch([{ match: () => true, respond: (r) => { seen = r; return { body: { ok: true } }; } }]);
+    await runTool('camofox_sign_in', { userId: 'a/../b' }, CTX, BASE, cfg({ allowedUserIds: ['a/../b'] }));
+    expect(seen.path).toBe('/sessions/a%2F..%2Fb/keepalive');
+    await expect(runTool('camofox_sign_in', { userId: 'other' }, CTX, BASE, cfg())).rejects.toThrow(/CAMOFOX_MCP_USER_IDS/);
+  });
+});
+
 describe('runTool (end-to-end)', () => {
   test('a per-call userId and sessionKey replace the host defaults and stay out of the body', async () => {
     let seen;

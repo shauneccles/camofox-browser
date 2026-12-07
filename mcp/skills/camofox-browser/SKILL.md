@@ -29,4 +29,6 @@ Use one tab per task and close it; `camofox_list_tabs` shows what is still open.
 
 Each MCP server process has its own camofox profile (`userId`), so its cookies and storage are separate from other hosts' profiles. `sessionKey` groups tabs within that profile. Pass another `userId` only when the server lists it in `CAMOFOX_MCP_USER_IDS`.
 
+When a person has to act in the browser (sign in, pass a CAPTCHA, approve a prompt), open the tab on that page with `camofox_create_tab`, then call `camofox_sign_in`. It keeps the profile's tabs alive and its newest window on top for `minutes` (default 30). Give the person the reply's `viewer` address, where they see and drive the window; without `viewer` the server has not said where its display is, so ask. Don't poll the tab while they work. When they say they are done, call `camofox_sign_in` with `done: true`, snapshot, and carry on in the same tab. `camofox_activate` only switches tabs within the browser and shows nobody anything.
+
 To reuse a signed-in session, `camofox_import_cookies` loads a Netscape `cookies.txt` from the server's cookies directory. It needs `CAMOFOX_API_KEY` on the REST server. `camofox_export_storage_state` saves the session's cookies and storage, and `camofox_import_local_storage` seeds localStorage for an origin.

@@ -188,6 +188,7 @@ You should see 12 tools: `camofox_create_tab`, `camofox_snapshot`, `camofox_clic
 | `camofox_list_tabs` | List open tabs in this session |
 | `camofox_close_tab` | Close a tab |
 | `camofox_import_cookies` | Import a Netscape cookie file (needs `CAMOFOX_API_KEY`) |
+| `camofox_sign_in` | Hand a window to a person (sign-in, CAPTCHA): keeps the profile's tabs alive and its newest window on top for `minutes` (default 30), and replies with `viewer`, the noVNC address, when `CAMOFOX_VIEWER_URL` is set; `done: true` ends it |
 
 ## Workflow
 
@@ -217,6 +218,7 @@ The server speaks MCP protocol revision 2026-07-28 and still serves clients on o
 | `CAMOFOX_USER_ID` | `mcp-<random>` | Session isolation (one MCP server = one camofox session) |
 | `CAMOFOX_SESSION_KEY` | `default` | Tab partition within the user |
 | `CAMOFOX_MCP_USER_IDS` | _(unset)_ | Comma-separated userIds a tool call may pass as its optional `userId` argument to reach tabs of another profile. Without it, a `userId` other than this server's own is refused. Calls may also pass `sessionKey` to choose the tab group when creating a tab. |
+| `CAMOFOX_VIEWER_URL` | _(unset)_ | Where a person sees the browser's display, such as the vnc plugin's `http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale`. `camofox_sign_in` replies with it as `viewer`. |
 | `CAMOFOX_ACCESS_KEY` | _(unset)_ | Global bearer token gating the REST server (superkey). If set, forwarded as `Authorization: Bearer <key>` on **every** tool call automatically — must match the REST server's own `CAMOFOX_ACCESS_KEY`. Without this, a globally-authenticated REST server rejects all tool calls except cookie import. |
 | `CAMOFOX_API_KEY` | _(unset)_ | Self-chosen secret gating cookie import. Optional on localhost; required on remote/production and must match the REST server's `CAMOFOX_API_KEY`. Only affects `camofox_import_cookies`. |
 

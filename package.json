@@ -122,6 +122,10 @@
         "description": "Bring a Camoufox tab to the front (focus/activate it)"
       },
       {
+        "name": "camofox_sign_in",
+        "description": "Hand a Camoufox window to a person for a sign-in or CAPTCHA, and end it with done"
+      },
+      {
         "name": "camofox_ax",
         "description": "Get the raw accessibility tree of a Camoufox page (unfiltered, no element refs)"
       },
