@@ -63,6 +63,7 @@ import { mountDocs } from './lib/openapi.js';
 import { initSentry, captureException as sentryCaptureException, setupExpressErrorHandler as setupSentryErrorHandler, flush as sentryFlush } from './lib/sentry.js';
 import { prepareExternalCamoufoxExecutable } from './lib/camoufox-executable.js';
 import { resolveHostOs } from './lib/fingerprint-os.js';
+import { alignLinuxIdentity } from './lib/linux-identity.js';
 import { installViewportTransportShim } from './lib/viewport-transport-shim.js';
 import { createVirtualDisplayRegistry } from './lib/plugin-capabilities.js';
 import { killProcessIds } from './lib/browser-processes.js';
@@ -1458,6 +1459,17 @@ async function launchBrowserInstance() {
         proxySession: launchProxy?.sessionId || null,
       });
       options.proxy = normalizePlaywrightProxy(options.proxy);
+      // A Linux identity's user agent and fonts must agree the way a real X11 desktop's do: the plain Linux user
+      // agent, and xfonts-scalable's Type 1 families beside Camoufox's fonts (lib/linux-identity.js says why).
+      const linuxIdentity = alignLinuxIdentity(options);
+      if (linuxIdentity.linux) {
+        log(linuxIdentity.fontsMissing.length ? 'warn' : 'info', 'linux identity aligned', {
+          attempt,
+          userAgentFrom: linuxIdentity.userAgent?.from || null,
+          fontsAdded: linuxIdentity.fontsAdded,
+          fontsMissing: linuxIdentity.fontsMissing,
+        });
+      }
       // Playwright's launcher defaults handleSIGTERM/SIGINT/SIGHUP to true,
       // registering its own process signal handlers that send Browser.close
       // straight to Firefox over its debug transport the instant a signal

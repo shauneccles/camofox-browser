@@ -315,6 +315,10 @@ function createTestApp() {
   });
   
   // Echo endpoint for macro expansion testing - echoes the full request URL
+  app.get('/echo-user-agent', (req, res) => {
+    res.type('text/plain').send(req.get('user-agent') || '');
+  });
+
   app.get('/echo-url', (req, res) => {
     res.send(`
       <!DOCTYPE html>
