@@ -101,8 +101,9 @@ export async function register(app, ctx, pluginConfig = {}) {
       return xvfbServerEnv();
     }
 
-    get xvfb_args() {
-      const args = super.xvfb_args;
+    // camoufox's VirtualDisplay reads xvfbArgs (camoufox-js read xvfb_args): the VNC display's size.
+    get xvfbArgs() {
+      const args = super.xvfbArgs;
       const idx = args.indexOf('0');
       if (idx > 0 && args[idx - 1] === '-screen') {
         const patched = [...args];
@@ -117,7 +118,7 @@ export async function register(app, ctx, pluginConfig = {}) {
       if (!proc || this.xvfbDisplayFilesCleanupRegistered) return super.kill();
 
       this.xvfbDisplayFilesCleanupRegistered = true;
-      const cleanup = () => removeXvfbDisplayFiles(this.display);
+      const cleanup = () => removeXvfbDisplayFiles(this._display);
       if (proc.exitCode === null) proc.once('exit', cleanup);
       else cleanup();
       return super.kill();

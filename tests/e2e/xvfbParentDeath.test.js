@@ -30,6 +30,11 @@ function xvfbChildren(parentPid) {
   });
 }
 
+function screenGeometry(pid) {
+  const argv = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+  return argv[argv.indexOf('-screen') + 2];
+}
+
 function environKeys(pid) {
   return fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean).map((kv) => kv.split('=')[0]).sort();
 }
@@ -58,11 +63,11 @@ async function waitForServer(port) {
 // Xvfb with it: camoufox spawns it through setpriv --pdeathsig. camoufox-js did not, and left it running for good.
 describeLinux('Xvfb does not outlive its server', () => {
   const cases = [
-    ['the default display', {}],
-    ['the VNC plugin display', { ENABLE_VNC: '1' }],
+    ['the default display', {}, '1280x720x24'],
+    ['the VNC plugin display', { ENABLE_VNC: '1' }, '1920x1080x24'],
   ];
 
-  test.each(cases)('a SIGKILLed server takes %s with it', async (_name, extraEnv) => {
+  test.each(cases)('a SIGKILLed server takes %s with it', async (_name, extraEnv, geometry) => {
     const port = Math.floor(4100 + Math.random() * 800);
     const vncEnv = extraEnv.ENABLE_VNC ? { VNC_PORT: String(port + 1000), NOVNC_PORT: String(port + 2000), VNC_BIND: '127.0.0.1' } : {};
     const server = launchServer({
@@ -80,6 +85,8 @@ describeLinux('Xvfb does not outlive its server', () => {
       expect(xvfb).not.toBeNull();
       for (const pid of xvfb) {
         expect(environKeys(pid)).toEqual(['HOME', 'LIBGL_ALWAYS_SOFTWARE', 'PATH', '__GLX_VENDOR_LIBRARY_NAME']);
+        // The display has the size camofox asks for, not camoufox's default 1x1x24.
+        expect(screenGeometry(pid)).toBe(geometry);
       }
 
       server.kill('SIGKILL');
