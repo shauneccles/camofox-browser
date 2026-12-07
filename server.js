@@ -824,8 +824,10 @@ function cgroupMemory() {
     const usedMb = mb(read('memory.current'));
     const capMb = mb(read('memory.high')) ?? mb(read('memory.max'));
     const stalledPct = Number(read('memory.pressure').match(/^some avg10=([\d.]+)/m)?.[1] ?? 0);
+    // Page cache fills the cgroup up to its cap by design; anon memory is what the browser itself holds.
+    const anon = read('memory.stat').match(/^anon (\d+)$/m)?.[1];
     const nearCap = capMb !== null && usedMb >= capMb * 0.95;
-    return { usedMb, capMb, stalledPct, nearCap, atCap: nearCap && stalledPct >= 20 };
+    return { usedMb, anonMb: anon ? mb(anon) : null, capMb, stalledPct, nearCap, atCap: nearCap && stalledPct >= 20 };
   } catch {
     return null;
   }
@@ -8841,6 +8843,7 @@ app.post('/act', async (req, res) => {
 // Periodic stats beacon (every 5 min)
 setInterval(() => {
   const mem = process.memoryUsage();
+  const cg = cgroupMemory();
   let totalTabs = 0;
   for (const [, session] of sessions) {
     for (const [, group] of session.tabGroups) {
@@ -8854,6 +8857,8 @@ setInterval(() => {
     heapUsedBytes: mem.heapUsed,
     uptimeSeconds: Math.floor(process.uptime()),
     browserConnected: browser?.isConnected() ?? false,
+    // The whole service, browser included (rssBytes above is this Node process alone); flat, so each is a log field.
+    cgroupUsedMb: cg?.usedMb, cgroupAnonMb: cg?.anonMb, cgroupCapMb: cg?.capMb, cgroupStalledPct: cg?.stalledPct, cgroupAtCap: cg?.atCap,
   });
 }, 5 * 60_000);
 
