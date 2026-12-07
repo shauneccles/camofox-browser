@@ -394,6 +394,24 @@ describe('runTool (end-to-end)', () => {
     }
   });
 
+  test('a tabId with URL delimiters stays inside its path segment for every tab tool', () => {
+    const evil = 'x/../../tabs?userId=victim#';
+    const args = { tabId: evil, ref: 'e1', text: 'a', expression: '1', url: 'https://example.com/', key: 'Enter', width: 800, height: 600, schema: {}, script: '1', value: 'v', paths: ['/tmp/f'], tableId: 'table-1', fromX: 0, fromY: 0, toX: 1, toY: 1, deltaY: 1, origins: [] };
+    const tabTools = TOOL_DEFS.filter((t) => t.inputSchema.properties.tabId && t.name !== 'camofox_create_tab');
+    expect(tabTools.length).toBeGreaterThan(20);
+    for (const t of tabTools) {
+      const { path } = buildRequest(t.name, args, CTX);
+      expect([t.name, path.startsWith(`/tabs/${encodeURIComponent(evil)}`)]).toEqual([t.name, true]);
+    }
+  });
+
+  test('a camofox_ax call with a forged tabId cannot reach another profile', async () => {
+    const paths = [];
+    installFetch([{ match: () => true, respond: (r) => { paths.push(r.path); return { body: {} }; } }]);
+    await runTool('camofox_ax', { tabId: 'x/../../tabs?userId=victim#' }, CTX, BASE, cfg());
+    expect(paths).toEqual(['/tabs/x%2F..%2F..%2Ftabs%3FuserId%3Dvictim%23/ax?userId=u1']);
+  });
+
   test('startEvaluateJob posts async: true and returns the 202 body', async () => {
     const seen = [];
     installFetch([

@@ -608,7 +608,7 @@ export function buildRequest(name, args, ctx) {
       if (args.annotateScreenshot === true || args.annotateScreenshot === 'true') params.set('annotateScreenshot', 'true');
       return {
         method: 'GET',
-        path: `/tabs/${args.tabId}/snapshot?${params}`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/snapshot?${params}`,
         auth: 'accessKey',
         responseKind: 'snapshot',
       };
@@ -616,7 +616,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_click':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/click`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/click`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { ...without(args), userId },
@@ -624,7 +624,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_type':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/type`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/type`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { ...without(args), userId },
@@ -632,7 +632,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_navigate':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/navigate`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/navigate`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { ...without(args), userId },
@@ -640,7 +640,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_scroll':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/scroll`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/scroll`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { ...without(args), userId },
@@ -648,7 +648,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_upload':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/upload`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/upload`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { ...without(args), userId },
@@ -658,7 +658,7 @@ export function buildRequest(name, args, ctx) {
       if (args.fullPage === true || args.fullPage === 'true') params.set('fullPage', 'true');
       return {
         method: 'GET',
-        path: `/tabs/${args.tabId}/screenshot?${params}`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/screenshot?${params}`,
         auth: 'accessKey',
         responseKind: 'image',
       };
@@ -666,14 +666,14 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_close_tab':
       return {
         method: 'DELETE',
-        path: `/tabs/${args.tabId}?${new URLSearchParams({ userId })}`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}?${new URLSearchParams({ userId })}`,
         auth: 'accessKey',
         responseKind: 'json',
       };
     case 'camofox_evaluate':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/evaluate`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/evaluate`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { userId, expression: args.expression, ...(args.timeoutMs != null ? { timeoutMs: args.timeoutMs } : {}), ...(args.world != null ? { world: args.world } : {}) },
@@ -681,7 +681,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_activate':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/activate`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/activate`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { userId },
@@ -689,7 +689,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_ax':
       return {
         method: 'GET',
-        path: `/tabs/${args.tabId}/ax?${new URLSearchParams({ userId })}`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/ax?${new URLSearchParams({ userId })}`,
         auth: 'accessKey',
         responseKind: 'json',
       };
@@ -698,7 +698,7 @@ export function buildRequest(name, args, ctx) {
       if (args.limit != null && args.limit !== '') params.set('limit', String(args.limit));
       return {
         method: 'GET',
-        path: `/tabs/${args.tabId}/actionables?${params}`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/actionables?${params}`,
         auth: 'accessKey',
         responseKind: 'json',
       };
@@ -709,7 +709,7 @@ export function buildRequest(name, args, ctx) {
       if (args.limit != null && args.limit !== '') params.set('limit', String(args.limit));
       return {
         method: 'GET',
-        path: `/tabs/${args.tabId}/tables/${encodeURIComponent(args.tableId)}/rows?${params}`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/tables/${encodeURIComponent(args.tableId)}/rows?${params}`,
         auth: 'accessKey',
         responseKind: 'json',
       };
@@ -717,7 +717,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_mouse_wheel':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/mouse-wheel`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/mouse-wheel`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { ...without(args), userId },
@@ -725,7 +725,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_drag':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/drag`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/drag`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { ...without(args), userId },
@@ -733,7 +733,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_init_script':
       return {
         method: 'POST',
-        path: `/tabs/${args.tabId}/init-script`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}/init-script`,
         auth: 'accessKey',
         responseKind: 'json',
         body: { userId, script: args.script, ...(args.world != null ? { world: args.world } : {}) },
@@ -754,33 +754,33 @@ export function buildRequest(name, args, ctx) {
         body: { origins: args.origins },
       };
     case 'camofox_back':
-      return { method: 'POST', path: `/tabs/${args.tabId}/back`, auth: 'accessKey', responseKind: 'json', body: { userId } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/back`, auth: 'accessKey', responseKind: 'json', body: { userId } };
     case 'camofox_forward':
-      return { method: 'POST', path: `/tabs/${args.tabId}/forward`, auth: 'accessKey', responseKind: 'json', body: { userId } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/forward`, auth: 'accessKey', responseKind: 'json', body: { userId } };
     case 'camofox_refresh':
-      return { method: 'POST', path: `/tabs/${args.tabId}/refresh`, auth: 'accessKey', responseKind: 'json', body: { userId } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/refresh`, auth: 'accessKey', responseKind: 'json', body: { userId } };
     case 'camofox_press':
-      return { method: 'POST', path: `/tabs/${args.tabId}/press`, auth: 'accessKey', responseKind: 'json', body: { userId, key: args.key } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/press`, auth: 'accessKey', responseKind: 'json', body: { userId, key: args.key } };
     case 'camofox_select':
-      return { method: 'POST', path: `/tabs/${args.tabId}/select`, auth: 'accessKey', responseKind: 'json', body: { ...without(args), userId } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/select`, auth: 'accessKey', responseKind: 'json', body: { ...without(args), userId } };
     case 'camofox_viewport':
-      return { method: 'POST', path: `/tabs/${args.tabId}/viewport`, auth: 'accessKey', responseKind: 'json', body: { userId, width: args.width, height: args.height } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/viewport`, auth: 'accessKey', responseKind: 'json', body: { userId, width: args.width, height: args.height } };
     case 'camofox_wait':
-      return { method: 'POST', path: `/tabs/${args.tabId}/wait`, auth: 'accessKey', responseKind: 'json', body: { ...without(args), userId } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/wait`, auth: 'accessKey', responseKind: 'json', body: { ...without(args), userId } };
     case 'camofox_extract':
-      return { method: 'POST', path: `/tabs/${args.tabId}/extract`, auth: 'accessKey', responseKind: 'json', body: { userId, schema: args.schema } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/extract`, auth: 'accessKey', responseKind: 'json', body: { userId, schema: args.schema } };
     case 'camofox_links': {
       const params = new URLSearchParams({ userId });
       if (args.limit != null && args.limit !== '') params.set('limit', String(args.limit));
       if (args.offset != null && args.offset !== '') params.set('offset', String(args.offset));
-      return { method: 'GET', path: `/tabs/${args.tabId}/links?${params}`, auth: 'accessKey', responseKind: 'json' };
+      return { method: 'GET', path: `/tabs/${encodeURIComponent(args.tabId)}/links?${params}`, auth: 'accessKey', responseKind: 'json' };
     }
     case 'camofox_images': {
       const params = new URLSearchParams({ userId });
       if (args.limit != null && args.limit !== '') params.set('limit', String(args.limit));
       if (args.includeData === true || args.includeData === 'true') params.set('includeData', 'true');
       if (args.maxBytes != null && args.maxBytes !== '') params.set('maxBytes', String(args.maxBytes));
-      return { method: 'GET', path: `/tabs/${args.tabId}/images?${params}`, auth: 'accessKey', responseKind: 'json' };
+      return { method: 'GET', path: `/tabs/${encodeURIComponent(args.tabId)}/images?${params}`, auth: 'accessKey', responseKind: 'json' };
     }
     case 'camofox_list_tabs':
       return {
