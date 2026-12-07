@@ -45,6 +45,8 @@ const INFRA_HTTP_ONLY = new Set([
   'GET /tabs/{tabId}/downloads/{downloadId}/content',
   'POST /tabs/{tabId}/fetch-current-resource',
   'GET /tabs/{tabId}/stats',
+  // Read back by camofox_evaluate itself (runEvaluateJob) when timeoutMs is over 30000.
+  'GET /tabs/{tabId}/evaluate/{jobId}',
   'DELETE /tabs/group/{listItemId}',
   // Deprecated legacy aliases kept only for backward compatibility.
   'POST /act',
