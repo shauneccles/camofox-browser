@@ -1610,7 +1610,9 @@ async function closeAllSessions(reason, { clearDownloads = true, clearLocks = tr
   }
 }
 
-async function getSession(userId, { trace = false } = {}) {
+// firstUrl: the URL the caller is about to open; its origin's saved localStorage is restored before the session is
+// handed out, and the profile's other origins in the background (lib/storage-restore.js).
+async function getSession(userId, { trace = false, firstUrl } = {}) {
   const key = normalizeUserId(userId);
   // If a teardown for this user is in flight, wait for it so we never hand back
   // or rebuild on top of a session that is mid-close.
@@ -1688,8 +1690,9 @@ async function getSession(userId, { trace = false } = {}) {
       await pluginEvents.emitAsync('session:creating', { userId: key, contextOptions });
       // After the emit: the persistence plugin would swap storageState for a saved file under this key.
       if (derivedOptions) Object.assign(contextOptions, derivedOptions);
-      // A saved origin an extension will not let Playwright restore is dropped rather than failing every tab.
-      const context = await newContextRestoringStorage(b, contextOptions, { userId: key, log });
+      // A saved origin an extension will not let Playwright restore is dropped rather than failing every tab. Only
+      // firstUrl's origin is restored before the context is returned; the others follow in the background.
+      const context = await newContextRestoringStorage(b, contextOptions, { userId: key, log, firstUrl });
 
       let tracePath = null;
       if (trace) {
@@ -3670,7 +3673,7 @@ app.post('/tabs', async (req, res) => {
           { statusCode: 409 },
         );
       }
-      let session = await getSession(userId, { trace: !!trace });
+      let session = await getSession(userId, { trace: !!trace, firstUrl: url });
       
       let totalTabs = 0;
       for (const group of session.tabGroups.values()) totalTabs += group.size;
@@ -3728,7 +3731,7 @@ app.post('/tabs', async (req, res) => {
             if (oldSession) {
               await closeSession(key, oldSession, { reason: 'proxy_retry_rotate', clearDownloads: true, clearLocks: true });
             }
-            session = await getSession(userId, { trace: !!trace });
+            session = await getSession(userId, { trace: !!trace, firstUrl: url });
             const retryGroup = getTabGroup(session, resolvedSessionKey);
             const { page: retryPage, lease: retryLease } = await createLeasedPage(session);
             tabState = createTabState(retryPage);
@@ -8560,7 +8563,7 @@ app.post('/tabs/open', async (req, res) => {
     const urlErr = validateUrl(url);
     if (urlErr) return res.status(400).json({ error: urlErr });
     
-    let session = await getSession(userId);
+    let session = await getSession(userId, { firstUrl: url });
     
     // Recycle oldest tab when limits are reached instead of rejecting
     let totalTabs = 0;
@@ -8597,7 +8600,7 @@ app.post('/tabs/open', async (req, res) => {
         if (oldSession) {
           await closeSession(key, oldSession, { reason: 'proxy_retry_rotate', clearDownloads: true, clearLocks: true });
         }
-        session = await getSession(userId);
+        session = await getSession(userId, { firstUrl: url });
         group = getTabGroup(session, listItemId);
         ({ page, lease } = await createLeasedPage(session));
         tabState = createTabState(page);
