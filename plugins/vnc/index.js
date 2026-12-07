@@ -39,6 +39,17 @@
  *   GET /sessions/:userId/storage_state -- export Playwright storageState as JSON
  *   POST /sessions/:userId/front -- raise the user's newest window on the shared display
  *
+ * Sign-in windows stay on top:
+ *   Every window is pinned to 0,0 at the display's size and there is no window
+ *   manager, so the newest window covers the rest. A person signing in over VNC
+ *   lost their window as soon as an agent opened a tab for another userId.
+ *   While a userId has a keep-alive from PUT /sessions/:userId/keepalive (a
+ *   sign-in in progress), its newest window is raised when the keep-alive
+ *   starts and again after any other userId opens a window; with several, the
+ *   latest keep-alive ends on top. The keep-alive's end (DELETE, or its
+ *   deadline) releases it. Standing keep-alives (CAMOFOX_KEEPALIVE_USERS) are
+ *   not sign-ins and are not raised.
+ *
  * Events emitted:
  *   vnc:watcher:started    { pid }
  *   vnc:watcher:stopped    { code, signal }
@@ -239,6 +250,66 @@ export async function register(app, ctx, pluginConfig = {}) {
       log('error', 'storage_state export failed', { reqId: req.reqId, error: err.message });
       res.status(500).json({ error: safeError(err) });
     }
+  });
+
+  // --- Sign-in windows stay on top (see the header) ---
+  // A sized session ("<userId>~1440x1000@2") is the same profile as its base userId, in a context of its own.
+  const profileOf = (userId) => String(userId).split('~')[0];
+  const signIns = new Map(); // profile -> keep-alive deadline (ms), in keep-alive order
+  const windows = new Map(); // profile -> [{ tabId, page }] in opening order, across all of its contexts
+  const pruneExpired = (now) => {
+    for (const [profile, until] of signIns) if (until <= now) signIns.delete(profile);
+  };
+  // The profile's newest open window, by opening order across its contexts; a closed one gives way to the one before
+  // it. Pages the plugin never saw open (none since the server started) fall back to the newest page in its contexts.
+  const windowOf = (profile) => {
+    const opened = windows.get(profile) || [];
+    while (opened.length && opened.at(-1).page.isClosed?.()) opened.pop();
+    if (opened.length) return opened.at(-1).page;
+    for (const [key, session] of sessions) {
+      if (key !== profile && !key.startsWith(`${profile}~`)) continue;
+      const page = session.context.pages().at(-1);
+      if (page) return page;
+    }
+    return undefined;
+  };
+  const raiseSignIns = async (reason) => {
+    pruneExpired(Date.now());
+    for (const profile of signIns.keys()) {
+      const page = windowOf(profile);
+      if (!page) continue;
+      try {
+        await page.bringToFront();
+      } catch (err) {
+        log('warn', 'sign-in window raise failed', { userId: profile, reason, error: err.message });
+      }
+    }
+  };
+  events.on('session:keepalive', ({ userId, until }) => {
+    signIns.delete(userId);
+    signIns.set(userId, until);
+    return raiseSignIns('keepalive');
+  });
+  events.on('session:keepalive:ended', ({ userId }) => {
+    signIns.delete(userId);
+  });
+  events.on('tab:created', ({ userId, tabId, page }) => {
+    const profile = profileOf(userId);
+    if (page) {
+      const opened = windows.get(profile) || [];
+      opened.push({ tabId, page });
+      windows.set(profile, opened);
+    }
+    // A deadline that passed emits nothing, so an expired sign-in is dropped here before it can count as active.
+    pruneExpired(Date.now());
+    if (signIns.size === 0 || signIns.has(profile)) return undefined;
+    return raiseSignIns('tab_created');
+  });
+  events.on('tab:destroyed', ({ userId, tabId }) => {
+    const profile = profileOf(userId);
+    const left = (windows.get(profile) || []).filter((w) => w.tabId !== tabId);
+    if (left.length) windows.set(profile, left);
+    else windows.delete(profile);
   });
 
   // --- HTTP endpoint: POST /sessions/:userId/front ---

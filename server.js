@@ -7864,6 +7864,7 @@ app.put('/sessions/:userId/keepalive', authMiddleware(), (req, res) => {
   const until = Date.now() + minutes * 60_000;
   keepAliveUntil.set(userId, until);
   log('info', 'session kept alive', { userId, until: new Date(until).toISOString() });
+  pluginEvents.emit('session:keepalive', { userId, until });
   res.json({ ok: true, userId, until: new Date(until).toISOString() });
 });
 
@@ -7903,6 +7904,7 @@ app.delete('/sessions/:userId/keepalive', authMiddleware(), (req, res) => {
   const userId = normalizeUserId(req.params.userId);
   const ended = keepAliveUntil.delete(userId);
   log('info', 'session keep-alive ended', { userId, ended });
+  pluginEvents.emit('session:keepalive:ended', { userId });
   // A standing userId stays kept alive: the env list says so, not this call.
   res.json({ ok: true, userId, ended, standing: KEEPALIVE_USERS.has(userId) });
 });

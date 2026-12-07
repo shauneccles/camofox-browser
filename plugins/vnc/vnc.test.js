@@ -338,6 +338,131 @@ describe('vnc plugin', () => {
     expect(res.json).toHaveBeenCalledWith({ error: 'page closed' });
   });
 
+  describe('sign-in windows stay on top', () => {
+    const order = [];
+    const page = (name) => ({ isClosed: () => false, bringToFront: jest.fn(async () => { order.push(name); }) });
+    const later = () => Date.now() + 60_000;
+    let signIn, agent;
+
+    beforeEach(async () => {
+      order.length = 0;
+      await register(mockApp, ctx, { enabled: true });
+      signIn = { older: page('signin-older'), newest: page('signin') };
+      agent = page('agent');
+      ctx.sessions.set('prod', { context: { pages: () => [signIn.older, signIn.newest] } });
+      ctx.sessions.set('agent', { context: { pages: () => [agent] } });
+    });
+
+    test('a keep-alive raises that userId\'s newest window', async () => {
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      expect(order).toEqual(['signin']);
+    });
+
+    test('another userId\'s new window is followed by the sign-in window again', async () => {
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      await events.emitAsync('tab:created', { userId: 'agent', tabId: 't1' });
+      await events.emitAsync('tab:created', { userId: 'agent~1440x1000@2', tabId: 't2' });
+      expect(order).toEqual(['signin', 'signin', 'signin']);
+      expect(agent.bringToFront).not.toHaveBeenCalled();
+    });
+
+    test('the sign-in profile\'s own new window (a popup, a second tab) is left on top', async () => {
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      await events.emitAsync('tab:created', { userId: 'prod', tabId: 'popup' });
+      await events.emitAsync('tab:created', { userId: 'prod~1440x1000@2', tabId: 'sized' });
+      expect(order).toEqual(['signin']);
+    });
+
+    test('several sign-ins are raised in keep-alive order, the latest on top', async () => {
+      const other = page('other');
+      ctx.sessions.set('sandbox', { context: { pages: () => [other] } });
+      await events.emitAsync('session:keepalive', { userId: 'sandbox', until: later() });
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      order.length = 0;
+      await events.emitAsync('tab:created', { userId: 'agent', tabId: 't1' });
+      expect(order).toEqual(['other', 'signin']);
+      // A renewed keep-alive moves that sign-in to the top.
+      await events.emitAsync('session:keepalive', { userId: 'sandbox', until: later() });
+      order.length = 0;
+      await events.emitAsync('tab:created', { userId: 'agent', tabId: 't2' });
+      expect(order).toEqual(['signin', 'other']);
+    });
+
+    test('an ended or expired keep-alive is no longer raised', async () => {
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      await events.emitAsync('session:keepalive:ended', { userId: 'prod' });
+      await events.emitAsync('session:keepalive', { userId: 'agent', until: Date.now() - 1 });
+      order.length = 0;
+      await events.emitAsync('tab:created', { userId: 'other', tabId: 't1' });
+      expect(order).toEqual([]);
+    });
+
+    test('a sign-in in a sized session raises that window, not an older one in the base context', async () => {
+      const sized = page('signin-sized');
+      ctx.sessions.set('prod~1440x1000@2', { context: { pages: () => [sized] } });
+      await events.emitAsync('tab:created', { userId: 'prod~1440x1000@2', tabId: 'sized', page: sized });
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      await events.emitAsync('tab:created', { userId: 'agent', tabId: 't1', page: agent });
+      expect(order).toEqual(['signin-sized', 'signin-sized']);
+      // Once that window closes, the profile's newest remaining page is raised.
+      await events.emitAsync('tab:destroyed', { userId: 'prod~1440x1000@2', tabId: 'sized' });
+      order.length = 0;
+      await events.emitAsync('tab:created', { userId: 'agent', tabId: 't2', page: agent });
+      expect(order).toEqual(['signin']);
+    });
+
+    test('when a popup closes, the window opened before it is raised, whichever context holds it', async () => {
+      const base = page('base-older');
+      const sized = page('signin-sized');
+      const popup = page('popup');
+      ctx.sessions.set('prod', { context: { pages: () => [base] } });
+      ctx.sessions.set('prod~1440x1000@2', { context: { pages: () => [sized] } });
+      await events.emitAsync('tab:created', { userId: 'prod', tabId: 'base', page: base });
+      await events.emitAsync('tab:created', { userId: 'prod~1440x1000@2', tabId: 'sized', page: sized });
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      await events.emitAsync('tab:created', { userId: 'prod~1440x1000@2', tabId: 'popup', page: popup });
+      await events.emitAsync('tab:destroyed', { userId: 'prod~1440x1000@2', tabId: 'popup' });
+      order.length = 0;
+      await events.emitAsync('tab:created', { userId: 'agent', tabId: 't1', page: agent });
+      expect(order).toEqual(['signin-sized']);
+      // A page that closed without tab:destroyed gives way the same way.
+      sized.isClosed = () => true;
+      order.length = 0;
+      await events.emitAsync('tab:created', { userId: 'agent', tabId: 't2', page: agent });
+      expect(order).toEqual(['base-older']);
+    });
+
+    test('a sized session alone, with no base context, is still raised', async () => {
+      ctx.sessions.delete('prod');
+      const sized = page('signin-sized');
+      ctx.sessions.set('prod~1440x1000@2', { context: { pages: () => [sized] } });
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      expect(order).toEqual(['signin-sized']);
+    });
+
+    test('a profile whose keep-alive expired is not a sign-in: its new window is followed by the active one', async () => {
+      const bob = page('bob');
+      ctx.sessions.set('bob', { context: { pages: () => [bob] } });
+      await events.emitAsync('session:keepalive', { userId: 'bob', until: Date.now() + 5 });
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      await new Promise((r) => setTimeout(r, 10));
+      order.length = 0;
+      await events.emitAsync('tab:created', { userId: 'bob', tabId: 'b2', page: bob });
+      expect(order).toEqual(['signin']);
+    });
+
+    test('a sign-in with no window yet, or a raise that fails, does not stop the rest', async () => {
+      ctx.sessions.set('broken', { context: { pages: () => [{ isClosed: () => false, bringToFront: jest.fn(async () => { throw new Error('page closed'); }) }] } });
+      await events.emitAsync('session:keepalive', { userId: 'not-open-yet', until: later() });
+      await events.emitAsync('session:keepalive', { userId: 'broken', until: later() });
+      await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+      order.length = 0;
+      await events.emitAsync('tab:created', { userId: 'agent', tabId: 't1' });
+      expect(order).toEqual(['signin']);
+      expect(ctx.log).toHaveBeenCalledWith('warn', 'sign-in window raise failed', expect.objectContaining({ userId: 'broken', error: 'page closed' }));
+    });
+  });
+
   test('pins browser window and screen to display resolution on browser:launch-options', async () => {
     await register(mockApp, ctx, { enabled: true, resolution: '1920x1080' });
 
