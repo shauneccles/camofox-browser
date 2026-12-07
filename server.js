@@ -657,6 +657,19 @@ const sessions = new Map();
 const SESSION_TIMEOUT_MS = CONFIG.sessionTimeoutMs;
 const MAX_SNAPSHOT_NODES = 500;
 const TAB_INACTIVITY_MS = CONFIG.tabInactivityMs;
+// userIds whose tabs and session never expire for idleness. A person signing in over VNC makes no API call, so the
+// reapers would close the tab under them. CAMOFOX_KEEPALIVE_USERS lists the standing ones (owner profiles);
+// PUT /sessions/:userId/keepalive adds one until a deadline (a sign-in in progress), and DELETE ends it.
+const KEEPALIVE_USERS = new Set((process.env.CAMOFOX_KEEPALIVE_USERS || '').split(',').map((s) => s.trim()).filter(Boolean));
+const keepAliveUntil = new Map();
+// A sized session ("<userId>~1440x1000@2") is the same profile, so it follows its base userId.
+function isKeptAlive(sessionId, now) {
+  const userId = String(sessionId).split('~')[0];
+  if (KEEPALIVE_USERS.has(userId)) return true;
+  const until = keepAliveUntil.get(userId);
+  if (until !== undefined && until <= now) keepAliveUntil.delete(userId);
+  return until > now;
+}
 const MAX_SESSIONS = CONFIG.maxSessions;
 const MAX_TABS_PER_SESSION = CONFIG.maxTabsPerSession;
 const MAX_TABS_GLOBAL = CONFIG.maxTabsGlobal;
@@ -7796,13 +7809,111 @@ app.delete('/sessions/:userId', async (req, res) => {
   }
 });
 
+/**
+ * @openapi
+ * /sessions/{userId}/keepalive:
+ *   put:
+ *     tags: [Sessions]
+ *     summary: Keep a user session alive
+ *     description: Spares the userId's tabs and session from the idle reapers until the keep-alive ends.
+ *     security:
+ *       - BearerAuth: []
+ *     parameters:
+ *       - name: userId
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               minutes:
+ *                 type: number
+ *                 description: How long to keep the session alive (above 0, at most 1440; default 120).
+ *     responses:
+ *       200:
+ *         description: Keep-alive set.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 ok:
+ *                   type: boolean
+ *                 userId:
+ *                   type: string
+ *                 until:
+ *                   type: string
+ *                   format: date-time
+ *       400:
+ *         description: minutes is not a number above 0 and at most 1440.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+app.put('/sessions/:userId/keepalive', authMiddleware(), (req, res) => {
+  const minutes = req.body?.minutes ?? 120;
+  if (typeof minutes !== 'number' || !(minutes > 0 && minutes <= 1440)) {
+    return res.status(400).json({ error: 'minutes must be a number above 0 and at most 1440' });
+  }
+  const userId = normalizeUserId(req.params.userId);
+  const until = Date.now() + minutes * 60_000;
+  keepAliveUntil.set(userId, until);
+  log('info', 'session kept alive', { userId, until: new Date(until).toISOString() });
+  res.json({ ok: true, userId, until: new Date(until).toISOString() });
+});
+
+/**
+ * @openapi
+ * /sessions/{userId}/keepalive:
+ *   delete:
+ *     tags: [Sessions]
+ *     summary: End a user session's keep-alive
+ *     description: Ends a keep-alive set with PUT. A userId listed in CAMOFOX_KEEPALIVE_USERS stays kept alive.
+ *     security:
+ *       - BearerAuth: []
+ *     parameters:
+ *       - name: userId
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Keep-alive ended.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 ok:
+ *                   type: boolean
+ *                 userId:
+ *                   type: string
+ *                 ended:
+ *                   type: boolean
+ *                 standing:
+ *                   type: boolean
+ */
+app.delete('/sessions/:userId/keepalive', authMiddleware(), (req, res) => {
+  const userId = normalizeUserId(req.params.userId);
+  const ended = keepAliveUntil.delete(userId);
+  log('info', 'session keep-alive ended', { userId, ended });
+  // A standing userId stays kept alive: the env list says so, not this call.
+  res.json({ ok: true, userId, ended, standing: KEEPALIVE_USERS.has(userId) });
+});
+
 // Cleanup stale sessions
 setInterval(() => {
   const now = Date.now();
   for (const [userId, session] of Array.from(sessions.entries())) {
     const evaluating = Array.from(session.tabGroups.values()).some((group) =>
       Array.from(group.values()).some((tabState) => isEvaluating(tabState, now)));
-    if (evaluating) session.lastAccess = now;
+    if (evaluating || isKeptAlive(userId, now)) session.lastAccess = now;
     if (SESSION_TIMEOUT_MS > 0 && now - session.lastAccess > SESSION_TIMEOUT_MS) {
       session._closing = true;
       const idleMs = now - session.lastAccess;
@@ -7871,7 +7982,7 @@ setInterval(() => {
   for (const [userId, session] of sessions) {
     for (const [listItemId, group] of session.tabGroups) {
       for (const [tabId, tabState] of group) {
-        if (!tabState._lastReaperCheck || isEvaluating(tabState, now)) {
+        if (!tabState._lastReaperCheck || isEvaluating(tabState, now) || isKeptAlive(userId, now)) {
           tabState._lastReaperCheck = now;
           tabState._lastReaperToolCalls = tabState.toolCalls;
           continue;
