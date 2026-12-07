@@ -16,6 +16,7 @@ import { createFlyHelpers } from './lib/fly.js';
 import { createPluginEvents, loadPlugins, typeEventPayload } from './lib/plugins.js';
 import { requireAuth, accessKeyMiddleware, timingSafeCompare as _timingSafeCompare, isLoopbackAddress as _isLoopbackAddress } from './lib/auth.js';
 import { createStorageStateExportHandler } from './lib/storage-state.js';
+import { newContextRestoringStorage } from './lib/storage-restore.js';
 import { MIN_USABLE_POPUP, POPUP_RESIZE_TARGET, shouldResizePopup } from './lib/popup-sizing.js';
 import { windowSnapshot } from './lib/snapshot.js';
 import { extractPageStructure, extractTableRows, attachStructureRefs } from './lib/page-structure.js';
@@ -1687,7 +1688,8 @@ async function getSession(userId, { trace = false } = {}) {
       await pluginEvents.emitAsync('session:creating', { userId: key, contextOptions });
       // After the emit: the persistence plugin would swap storageState for a saved file under this key.
       if (derivedOptions) Object.assign(contextOptions, derivedOptions);
-      const context = await b.newContext(contextOptions);
+      // A saved origin an extension will not let Playwright restore is dropped rather than failing every tab.
+      const context = await newContextRestoringStorage(b, contextOptions, { userId: key, log });
 
       let tracePath = null;
       if (trace) {
