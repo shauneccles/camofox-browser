@@ -71,6 +71,9 @@ import { xvfbServerEnv } from './lib/xvfb-env.js';
 import { parseTabViewport, parseScreenshotOptions, captureCapabilities } from './lib/capture-options.js';
 import { evaluateWorldError, sourceForWorld } from './lib/evaluate-world.js';
 import { getUserPersistencePaths } from './lib/persistence.js';
+import { egressForSession } from './lib/profile-egress.js';
+import { checkEgressBinding } from './lib/egress-binding.js';
+import { probeEgress, verifyWebRtcGuard } from './lib/egress-probe.js';
 import { snapshotOwnedBrowserProcesses, survivingOwnedBrowserProcesses, completedBrowserProfilePaths } from './lib/process-ownership.js';
 import { killWindowsProcessTree, refreshWindowsProcesses } from './lib/windows-processes.js';
 import {
@@ -930,6 +933,36 @@ if (proxyPool) {
   log('info', 'no proxy configured');
 }
 
+// Per-profile egress (lib/profile-egress.js), checked when the config loaded. The browser and everything else this
+// process starts inherit its environment, so the egress passwords leave it once read.
+if (CONFIG.profileEgress) {
+  for (const name of CONFIG.profileEgress.passwordEnvs) delete process.env[name];
+  log('info', 'profile egress configured', {
+    profiles: Object.fromEntries([...CONFIG.profileEgress.profiles].map(([userId, e]) => [userId, `${e.name} ${e.server}`])),
+    homeIpUsers: CONFIG.profileEgress.homeIpUsers,
+  });
+}
+
+// A mapped profile's session is refused (never sent from this host) while its egress is unreachable or refuses the
+// login, while its storage was made through another egress or none, or in a browser that would gather WebRTC
+// candidates around the proxy (getSession). The egress goes on the context last, so no plugin can take it off.
+async function checkedEgress(key, derived) {
+  const egress = CONFIG.profileEgress ? egressForSession(CONFIG.profileEgress, key, { derived }) : null;
+  // A derived session has no storage of its own; its base profile's session was checked first. The record is read
+  // with nothing mapped too: a profile made through an egress never comes back on this host's own address.
+  if (!derived) await checkEgressBinding({ profileDir: CONFIG.profileDir, userId: key, egress: egress?.name || null });
+  if (egress) await probeEgress(egress);
+  return egress;
+}
+
+// An egress refusal names the profile it refused.
+function forProfile(key, promise) {
+  return promise.catch((err) => {
+    if (err.code?.startsWith('egress_') && !err.message.startsWith('profile ')) err.message = `profile "${key}": ${err.message}`;
+    throw err;
+  });
+}
+
 const BROWSER_IDLE_TIMEOUT_MS = CONFIG.browserIdleTimeoutMs;
 let browserIdleTimer = null;
 let browserLaunchPromise = null;
@@ -1668,7 +1701,10 @@ async function getSession(userId, { trace = false, firstUrl } = {}) {
           );
         }
       }
+      const derivedOptions = derivedSessionOptions.get(key);
+      const egress = await forProfile(key, checkedEgress(key, !!derivedOptions));
       const b = await ensureBrowser();
+      if (egress) await forProfile(key, verifyWebRtcGuard(b, egress));
       const contextOptions = {
         viewport: null,
         ...contextIdentityOptions({
@@ -1676,7 +1712,6 @@ async function getSession(userId, { trace = false, firstUrl } = {}) {
           directIdentity: CONFIG.directIdentity,
         }),
       };
-      const derivedOptions = derivedSessionOptions.get(key);
       let sessionProxy = null;
       if (proxyPool?.canRotateSessions) {
         sessionProxy = proxyPool.getNext(`ctx-${key}-${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}`);
@@ -1690,6 +1725,10 @@ async function getSession(userId, { trace = false, firstUrl } = {}) {
       await pluginEvents.emitAsync('session:creating', { userId: key, contextOptions });
       // After the emit: the persistence plugin would swap storageState for a saved file under this key.
       if (derivedOptions) Object.assign(contextOptions, derivedOptions);
+      if (egress) {
+        contextOptions.proxy = { server: egress.server, username: egress.username, password: egress.password };
+        log('info', 'session egress', { userId: key, egress: egress.name, server: egress.server });
+      }
       // A saved origin an extension will not let Playwright restore is dropped rather than failing every tab. Only
       // firstUrl's origin is restored before the context is returned; the others follow in the background.
       const context = await newContextRestoringStorage(b, contextOptions, { userId: key, log, firstUrl });
