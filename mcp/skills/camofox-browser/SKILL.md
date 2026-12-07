@@ -11,7 +11,7 @@ description: Drive a real anti-detection Firefox (Camoufox) through the camofox_
 2. `camofox_snapshot` the tab. It returns the accessibility tree with element refs (`e1`, `e2`, ...) and a screenshot. When it says `hasMore=true`, call it again with `offset: nextOffset` for the rest.
 3. Act on refs from the latest snapshot: `camofox_click`, `camofox_type` (with `pressEnter` to submit), `camofox_select`, `camofox_press`.
 4. Snapshot again after anything that changes the page. Refs reset on navigation, so a ref from an older snapshot can point at the wrong element or none.
-5. `camofox_close_tab` when the task is done.
+5. `camofox_close_tab` when the task is done. A tab with a running evaluate closes as soon as that script finishes.
 
 Use one tab per task and close it; `camofox_list_tabs` shows what is still open.
 
@@ -21,7 +21,7 @@ Use one tab per task and close it; `camofox_list_tabs` shows what is still open.
 - **Clicking safely:** pass `expected_role` or `expected_accessible_name` to `camofox_click` so it refuses if the page moved. For canvases and custom widgets, snapshot with `annotateScreenshot: true` and click `coordinates` from the annotations.
 - **Searching:** `camofox_navigate` with a `macro` such as `@google_search` and a `query`.
 - **Slow pages:** `camofox_wait` waits for the network to go idle, and `dismissConsent: true` clears a cookie banner.
-- **Page state and app APIs:** `camofox_evaluate` runs an expression in the page's own JavaScript world (`world: "isolated"` keeps it hidden from page scripts). The default deadline is 30 s. A `timeoutMs` over 30000 (up to 900000) runs the script as a server job, so long work does not hold a request open, and the tab is kept on timeout. Your host may hand that call back as a background task: keep the tab open until its result arrives, because closing the tab ends the job.
+- **Page state and app APIs:** `camofox_evaluate` runs an expression in the page's own JavaScript world (`world: "isolated"` keeps it hidden from page scripts). The default deadline is 30 s. A `timeoutMs` over 30000 (up to 900000) runs the script as a server job, so long work does not hold a request open, and the tab is kept on timeout. Your host may hand that call back as a background task: let it finish on its tab. While it runs, `camofox_close_tab` waits for the script (the reply says `closing: "after_evaluate"`) and the navigation tools answer `tab_busy`; `force: true` on either ends the script. To stop a script, cancel its task. A click that follows a link still ends it, so avoid driving that tab until the result is in.
 - **Screenshots:** every snapshot carries one; `camofox_screenshot` takes one on its own.
 
 ## Sessions and sign-in

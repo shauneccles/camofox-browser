@@ -177,7 +177,7 @@ export const TOOL_DEFS = [
   {
     name: 'camofox_navigate',
     description:
-      'Navigate a Camoufox tab to a URL or use a search macro (@google_search, @youtube_search, etc.). Preferred over Chrome for sites with bot detection.',
+      'Navigate a Camoufox tab to a URL or use a search macro (@google_search, @youtube_search, etc.). Preferred over Chrome for sites with bot detection. On a tab where a camofox_evaluate is running it answers tab_busy: wait for the script, or pass force to end it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -189,6 +189,7 @@ export const TOOL_DEFS = [
           enum: SEARCH_MACROS,
         },
         query: { type: 'string', description: 'Search query (when using macro)' },
+        force: { type: 'boolean', description: 'Navigate even while a camofox_evaluate runs on this tab, which ends that script (default false)' },
       },
       required: ['tabId'],
     },
@@ -223,11 +224,12 @@ export const TOOL_DEFS = [
   },
   {
     name: 'camofox_close_tab',
-    description: 'Close a Camoufox browser tab.',
+    description: 'Close a Camoufox browser tab. A tab where a camofox_evaluate is running closes once that script finishes (the reply says closing: "after_evaluate"), so its result still arrives; pass force to close it now and end the script.',
     inputSchema: {
       type: 'object',
       properties: {
         tabId: { type: 'string', description: 'Tab identifier' },
+        force: { type: 'boolean', description: 'Close now even while a camofox_evaluate runs on this tab, which ends that script (default false)' },
       },
       required: ['tabId'],
     },
@@ -415,7 +417,10 @@ export const TOOL_DEFS = [
     description: 'Go back one entry in a Camoufox tab\'s history.',
     inputSchema: {
       type: 'object',
-      properties: { tabId: { type: 'string', description: 'Tab identifier' } },
+      properties: {
+        tabId: { type: 'string', description: 'Tab identifier' },
+        force: { type: 'boolean', description: 'Navigate even while a camofox_evaluate runs on this tab, which ends that script (default false)' },
+      },
       required: ['tabId'],
     },
   },
@@ -424,16 +429,22 @@ export const TOOL_DEFS = [
     description: 'Go forward one entry in a Camoufox tab\'s history.',
     inputSchema: {
       type: 'object',
-      properties: { tabId: { type: 'string', description: 'Tab identifier' } },
+      properties: {
+        tabId: { type: 'string', description: 'Tab identifier' },
+        force: { type: 'boolean', description: 'Navigate even while a camofox_evaluate runs on this tab, which ends that script (default false)' },
+      },
       required: ['tabId'],
     },
   },
   {
     name: 'camofox_refresh',
-    description: 'Reload the current page in a Camoufox tab.',
+    description: 'Reload the current page in a Camoufox tab. On a tab where a camofox_evaluate is running it answers tab_busy: wait for the script, or pass force to end it.',
     inputSchema: {
       type: 'object',
-      properties: { tabId: { type: 'string', description: 'Tab identifier' } },
+      properties: {
+        tabId: { type: 'string', description: 'Tab identifier' },
+        force: { type: 'boolean', description: 'Navigate even while a camofox_evaluate runs on this tab, which ends that script (default false)' },
+      },
       required: ['tabId'],
     },
   },
@@ -666,7 +677,7 @@ export function buildRequest(name, args, ctx) {
     case 'camofox_close_tab':
       return {
         method: 'DELETE',
-        path: `/tabs/${encodeURIComponent(args.tabId)}?${new URLSearchParams({ userId })}`,
+        path: `/tabs/${encodeURIComponent(args.tabId)}?${new URLSearchParams({ userId, ...(args.force ? { force: 'true' } : {}) })}`,
         auth: 'accessKey',
         responseKind: 'json',
       };
@@ -754,11 +765,11 @@ export function buildRequest(name, args, ctx) {
         body: { origins: args.origins },
       };
     case 'camofox_back':
-      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/back`, auth: 'accessKey', responseKind: 'json', body: { userId } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/back`, auth: 'accessKey', responseKind: 'json', body: { userId, ...(args.force ? { force: true } : {}) } };
     case 'camofox_forward':
-      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/forward`, auth: 'accessKey', responseKind: 'json', body: { userId } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/forward`, auth: 'accessKey', responseKind: 'json', body: { userId, ...(args.force ? { force: true } : {}) } };
     case 'camofox_refresh':
-      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/refresh`, auth: 'accessKey', responseKind: 'json', body: { userId } };
+      return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/refresh`, auth: 'accessKey', responseKind: 'json', body: { userId, ...(args.force ? { force: true } : {}) } };
     case 'camofox_press':
       return { method: 'POST', path: `/tabs/${encodeURIComponent(args.tabId)}/press`, auth: 'accessKey', responseKind: 'json', body: { userId, key: args.key } };
     case 'camofox_select':
@@ -936,6 +947,17 @@ export function pollEvaluateJob(tabId, jobId, ctx, baseUrl, config, waitMs) {
   const params = new URLSearchParams({ userId: ctx.userId, waitMs: String(waitMs) });
   return fetchSpec(baseUrl, {
     method: 'GET',
+    path: `/tabs/${encodeURIComponent(tabId)}/evaluate/${encodeURIComponent(jobId)}?${params}`,
+    auth: 'accessKey',
+    responseKind: 'json',
+  }, config);
+}
+
+/** Cancel an evaluate job: the server drops its result and frees its tab. A finished job comes back as it ended. */
+export function cancelEvaluateJob(tabId, jobId, ctx, baseUrl, config) {
+  const params = new URLSearchParams({ userId: ctx.userId });
+  return fetchSpec(baseUrl, {
+    method: 'DELETE',
     path: `/tabs/${encodeURIComponent(tabId)}/evaluate/${encodeURIComponent(jobId)}?${params}`,
     auth: 'accessKey',
     responseKind: 'json',

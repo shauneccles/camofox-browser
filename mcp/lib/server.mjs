@@ -13,6 +13,7 @@ import {
   scopeCall,
   startEvaluateJob,
   pollEvaluateJob,
+  cancelEvaluateJob,
   settleEvaluateJob,
 } from "./tool-contracts.mjs";
 
@@ -121,7 +122,7 @@ export function createServer({ baseUrl, config, ctx }) {
     }
   });
 
-  mcp.server.setRequestHandler("tasks/get", { params: TASK_PARAMS }, async ({ taskId }) => {
+  function resolveTask(taskId) {
     const { tabId, jobId, userId, createdAt, ttlMs } = decodeTaskId(taskId);
     let jobCtx;
     try {
@@ -138,13 +139,25 @@ export function createServer({ baseUrl, config, ctx }) {
       pollIntervalMs: POLL_INTERVAL_MS,
       ...fields,
     });
+    return { tabId, jobId, jobCtx, ttlMs, task };
+  }
+
+  mcp.server.setRequestHandler("tasks/get", { params: TASK_PARAMS }, async ({ taskId }) => {
+    const { tabId, jobId, jobCtx, ttlMs, task } = resolveTask(taskId);
     let payload;
     try {
       payload = await pollEvaluateJob(tabId, jobId, jobCtx, baseUrl, config, 1000);
     } catch (err) {
       return task(null, { status: "failed", error: { code: ProtocolErrorCode.InternalError, message: `camofox error: ${err.message}` } });
     }
-    if (payload?.state === "running") return task(payload, { status: "working" });
+    if (payload?.state === "running") {
+      const seconds = (ms) => Math.round(ms / 1000);
+      return task(payload, {
+        status: "working",
+        statusMessage: `camofox_evaluate running ${seconds(payload.elapsedMs ?? 0)} s of ${seconds(ttlMs - JOB_KEPT_MS)} s on tab ${tabId}; keep the tab open until it finishes`,
+      });
+    }
+    if (payload?.state === "cancelled") return task(payload, { status: "cancelled" });
     try {
       const spec = buildRequest("camofox_evaluate", { tabId }, jobCtx);
       settleEvaluateJob(spec, payload);
@@ -154,8 +167,18 @@ export function createServer({ baseUrl, config, ctx }) {
     }
   });
 
-  mcp.server.setRequestHandler("tasks/cancel", { params: TASK_PARAMS }, async () => {
-    throw new ProtocolError(ProtocolErrorCode.InvalidRequest, "A camofox evaluate job cannot be cancelled; it ends at its timeoutMs");
+  mcp.server.setRequestHandler("tasks/cancel", { params: TASK_PARAMS }, async ({ taskId }) => {
+    const { tabId, jobId, jobCtx, task } = resolveTask(taskId);
+    let payload;
+    try {
+      payload = await cancelEvaluateJob(tabId, jobId, jobCtx, baseUrl, config);
+    } catch (err) {
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Cannot cancel task ${taskId}: ${err.message}`);
+    }
+    if (payload?.state !== "cancelled") {
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Task ${taskId} already finished (${payload?.state})`);
+    }
+    return task(payload, { status: "cancelled" });
   });
 
   SKILLS.attach(mcp);

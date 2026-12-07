@@ -129,7 +129,7 @@ const {
   activeTabsGauge, tabLockQueueDepth,
   tabLockTimeoutsTotal,
   failuresTotal, browserRestartsTotal, tabsDestroyedTotal,
-  sessionsExpiredTotal, tabsReapedTotal, tabsRecycledTotal,
+  sessionsExpiredTotal, tabsReapedTotal, tabsRecycledTotal, evaluateJobsTotal,
 } = await initMetrics({ enabled: CONFIG.prometheusEnabled });
 
 // --- Structured logging (lib/log.js, so the prefix is unit-testable) ---
@@ -2032,6 +2032,7 @@ async function recycleOldestTab(session, reqId, userId, sessionKey) {
   const group = session.tabGroups.get(sessionKey);
   if (!group) return null;
   for (const [tid, ts] of group) {
+    if (isEvaluating(ts, Date.now())) continue;
     if (!oldestTab || ts.toolCalls < oldestTab.toolCalls) {
       oldestTab = ts;
       oldestGroup = group;
@@ -2265,6 +2266,7 @@ async function camofoxPressureCleanup(options = {}) {
     sessionTabCounts.set(userId, count);
   }
   const preserved = {
+    evaluating: 0,
     locked: 0,
     session_minimum: 0,
     first_observation: 0,
@@ -2276,6 +2278,10 @@ async function camofoxPressureCleanup(options = {}) {
   for (const [userId, session] of sessions) {
     for (const [listItemId, group] of session.tabGroups) {
       for (const [tabId, tabState] of group) {
+        if (isEvaluating(tabState, now)) {
+          preserved.evaluating += 1;
+          continue;
+        }
         const lockState = pressureLockState(tabId);
         if (lockState.active || lockState.queued > 0) {
           preserved.locked += 1;
@@ -3871,6 +3877,9 @@ app.post('/tabs', async (req, res) => {
  *             properties:
  *               userId:
  *                 type: string
+ *               force:
+ *                 type: boolean
+ *                 description: Navigate even while an evaluate runs on the tab, which ends that script.
  *               url:
  *                 type: string
  *               macro:
@@ -3910,6 +3919,12 @@ app.post('/tabs', async (req, res) => {
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/Error'
+ *       409:
+ *         description: An evaluate is running on the tab (code tab_busy, with until, evaluating and, for async jobs, jobIds); wait for it or pass force.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
  *       404:
  *         description: Tab not found.
  *         content:
@@ -3927,6 +3942,7 @@ app.post('/tabs/:tabId/navigate', async (req, res) => {
     let session = sessions.get(normalizeUserId(userId));
     const found = session && findTab(session, tabId);
     if (!found) return tabNotFoundResponse(res, tabId);
+    if (!isForced(req) && isEvaluating(found.tabState, Date.now())) return tabBusyResponse(res, tabId, found.tabState);
     session.lastAccess = Date.now();
 
     const result = await withUserLimit(userId, () => withTimeout((async () => {
@@ -6309,6 +6325,9 @@ app.post('/tabs/:tabId/viewport', async (req, res) => {
  *             properties:
  *               userId:
  *                 type: string
+ *               force:
+ *                 type: boolean
+ *                 description: Navigate even while an evaluate runs on the tab, which ends that script.
  *     responses:
  *       200:
  *         description: Navigated back.
@@ -6321,6 +6340,12 @@ app.post('/tabs/:tabId/viewport', async (req, res) => {
  *                   type: boolean
  *                 url:
  *                   type: string
+ *       409:
+ *         description: An evaluate is running on the tab (code tab_busy, with until, evaluating and, for async jobs, jobIds); wait for it or pass force.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
  *       404:
  *         description: Tab not found.
  *         content:
@@ -6336,6 +6361,7 @@ app.post('/tabs/:tabId/back', async (req, res) => {
     const session = sessions.get(normalizeUserId(userId));
     const found = session && findTab(session, tabId);
     if (!found) return tabNotFoundResponse(res, req.params.tabId || req.body?.tabId);
+    if (!isForced(req) && isEvaluating(found.tabState, Date.now())) return tabBusyResponse(res, tabId, found.tabState);
     session.lastAccess = Date.now();
     
     const { tabState } = found;
@@ -6387,6 +6413,9 @@ app.post('/tabs/:tabId/back', async (req, res) => {
  *             properties:
  *               userId:
  *                 type: string
+ *               force:
+ *                 type: boolean
+ *                 description: Navigate even while an evaluate runs on the tab, which ends that script.
  *     responses:
  *       200:
  *         description: Navigated forward.
@@ -6399,6 +6428,12 @@ app.post('/tabs/:tabId/back', async (req, res) => {
  *                   type: boolean
  *                 url:
  *                   type: string
+ *       409:
+ *         description: An evaluate is running on the tab (code tab_busy, with until, evaluating and, for async jobs, jobIds); wait for it or pass force.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
  *       404:
  *         description: Tab not found.
  *         content:
@@ -6414,6 +6449,7 @@ app.post('/tabs/:tabId/forward', async (req, res) => {
     const session = sessions.get(normalizeUserId(userId));
     const found = session && findTab(session, tabId);
     if (!found) return tabNotFoundResponse(res, req.params.tabId || req.body?.tabId);
+    if (!isForced(req) && isEvaluating(found.tabState, Date.now())) return tabBusyResponse(res, tabId, found.tabState);
     session.lastAccess = Date.now();
     
     const { tabState } = found;
@@ -6455,6 +6491,9 @@ app.post('/tabs/:tabId/forward', async (req, res) => {
  *             properties:
  *               userId:
  *                 type: string
+ *               force:
+ *                 type: boolean
+ *                 description: Navigate even while an evaluate runs on the tab, which ends that script.
  *     responses:
  *       200:
  *         description: Page refreshed.
@@ -6467,6 +6506,12 @@ app.post('/tabs/:tabId/forward', async (req, res) => {
  *                   type: boolean
  *                 url:
  *                   type: string
+ *       409:
+ *         description: An evaluate is running on the tab (code tab_busy, with until, evaluating and, for async jobs, jobIds); wait for it or pass force.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
  *       404:
  *         description: Tab not found.
  *         content:
@@ -6482,6 +6527,7 @@ app.post('/tabs/:tabId/refresh', async (req, res) => {
     const session = sessions.get(normalizeUserId(userId));
     const found = session && findTab(session, tabId);
     if (!found) return tabNotFoundResponse(res, req.params.tabId || req.body?.tabId);
+    if (!isForced(req) && isEvaluating(found.tabState, Date.now())) return tabBusyResponse(res, tabId, found.tabState);
     session.lastAccess = Date.now();
     
     const { tabState } = found;
@@ -7149,24 +7195,31 @@ app.post('/tabs/:tabId/evaluate', express.json({ limit: CONFIG.evaluateMaxBodySi
     pluginEvents.emit('tab:evaluate', { userId, tabId: req.params.tabId, expression });
     // The idle reapers count tool calls, not running scripts, so a running evaluate holds its tab
     // busy until it settles or reaches its deadline (a script may never settle).
-    const evaluate = () => {
+    const evaluate = (holder = {}) => {
       const running = { until: Date.now() + timeoutMs };
+      holder.running = running;
       (tabState.evaluating ??= new Set()).add(running);
-      return tabState.page.evaluate(source).finally(() => tabState.evaluating.delete(running));
+      return tabState.page.evaluate(source).finally(() => {
+        tabState.evaluating.delete(running);
+        if (tabState.closeAfterEvaluate) closeDeferredTab(tabState);
+      });
     };
     if (isAsync) {
       const jobId = crypto.randomUUID();
-      const job = { userId: normalizeUserId(userId), tabId: req.params.tabId, state: 'running', startedAt: Date.now() };
-      job.done = withTimeout(evaluate(), timeoutMs, 'action').then(
+      const job = { userId: normalizeUserId(userId), tabId: req.params.tabId, state: 'running', startedAt: Date.now(), tabState };
+      job.done = withTimeout(evaluate(job), timeoutMs, 'action').then(
         (result) => {
+          if (job.state !== 'running') return;
           Object.assign(job, { state: 'done', result });
           pluginEvents.emit('tab:evaluated', { userId, tabId: req.params.tabId, result });
         },
-        (err) => Object.assign(job, { state: isTimeoutError(err) ? 'timeout' : 'error', error: err.message }),
-      ).finally(() => {
-        job.finishedAt = Date.now();
-        setTimeout(() => evaluateJobs.delete(jobId), EVALUATE_JOB_TTL_MS).unref();
-      });
+        (err) => {
+          if (job.state !== 'running') return;
+          Object.assign(job, tabState.killed?.has(job.running)
+            ? { state: 'error', code: 'tab_closed', error: `the tab was closed while the script ran: ${err.message}` }
+            : { state: isTimeoutError(err) ? 'timeout' : 'error', error: err.message });
+        },
+      ).finally(() => finishEvaluateJob(jobId, job));
       evaluateJobs.set(jobId, job);
       log('info', 'evaluate job started', { reqId: req.reqId, tabId: req.params.tabId, userId, jobId, timeoutMs });
       return res.status(202).json(evaluateJobView(jobId, job));
@@ -7195,6 +7248,100 @@ function isEvaluating(tabState, now) {
   return Array.from(tabState.evaluating ?? []).some((running) => running.until > now);
 }
 
+function finishEvaluateJob(jobId, job) {
+  delete job.tabState;
+  delete job.running;
+  if (job.finishedAt !== undefined) return;
+  job.finishedAt = Date.now();
+  evaluateJobsTotal.labels(job.code === 'tab_closed' ? 'tab_closed' : job.state).inc();
+  setTimeout(() => evaluateJobs.delete(jobId), EVALUATE_JOB_TTL_MS).unref();
+}
+
+function runningJobIds(tabId) {
+  return Array.from(evaluateJobs).filter(([, job]) => job.tabId === tabId && job.state === 'running').map(([jobId]) => jobId);
+}
+
+// evaluating counts every running script; jobIds lists the async ones, which can be read back or cancelled.
+function busyFields(tabId, tabState) {
+  const now = Date.now();
+  const jobIds = runningJobIds(tabId);
+  return {
+    until: new Date(evaluateDeadline(tabState)).toISOString(),
+    evaluating: Array.from(tabState.evaluating ?? []).filter((running) => running.until > now).length,
+    ...(jobIds.length ? { jobIds } : {}),
+  };
+}
+
+function evaluateDeadline(tabState) {
+  return Math.max(0, ...Array.from(tabState.evaluating ?? [], (running) => running.until));
+}
+
+function isForced(req) {
+  const force = req.query?.force ?? req.body?.force;
+  return force === true || force === 'true';
+}
+
+// A navigation destroys the page a running script lives in, so it waits unless the caller forces it.
+function tabBusyResponse(res, tabId, tabState) {
+  return res.status(409).json({
+    error: 'An evaluate is running on this tab: wait for it to finish, or pass force: true to go ahead and end it',
+    code: 'tab_busy',
+    retryable: true,
+    ...busyFields(tabId, tabState),
+  });
+}
+
+// Closing a tab mid-script kills the script, so a close waits for the tab's evaluates to settle or reach their deadline.
+function deferTabClose(session, userId, found, tabId) {
+  const { tabState } = found;
+  if (!tabState.closeAfterEvaluate) {
+    tabState.closeAfterEvaluate = { session, userId, tabId };
+    log('info', 'tab close deferred', { tabId, userId, until: new Date(evaluateDeadline(tabState)).toISOString() });
+    scheduleDeferredClose(tabState);
+  }
+  return { ok: true, tabId, closing: 'after_evaluate', ...busyFields(tabId, tabState) };
+}
+
+function scheduleDeferredClose(tabState) {
+  clearTimeout(tabState.closeAfterEvaluateTimer);
+  tabState.closeAfterEvaluateTimer = setTimeout(() => closeDeferredTab(tabState), Math.max(0, evaluateDeadline(tabState) - Date.now()) + 10);
+  tabState.closeAfterEvaluateTimer.unref?.();
+}
+
+async function closeDeferredTab(tabState) {
+  const pending = tabState.closeAfterEvaluate;
+  if (!pending || tabState.closed) return;
+  if (isEvaluating(tabState, Date.now())) return scheduleDeferredClose(tabState);
+  clearTimeout(tabState.closeAfterEvaluateTimer);
+  if (pending.session._closing || sessions.get(normalizeUserId(pending.userId)) !== pending.session) return;
+  const found = findTab(pending.session, pending.tabId);
+  if (!found || found.tabState !== tabState) return;
+  await closeTab(pending.session, pending.userId, found, pending.tabId, null).catch((err) =>
+    log('warn', 'deferred tab close failed', { tabId: pending.tabId, error: err.message }));
+}
+
+function markTabClosed(tabState) {
+  tabState.killed = new Set(tabState.evaluating ?? []);
+  tabState.closed = true;
+}
+
+async function closeTab(session, userId, found, tabId, reqId) {
+  markTabClosed(found.tabState);
+  clearTimeout(found.tabState.closeAfterEvaluateTimer);
+  if (found.tabState.navigateAbort) found.tabState.navigateAbort.abort();
+  await clearTabDownloads(found.tabState);
+  await safePageClose(found.tabState.page);
+  found.group.delete(tabId);
+  { const _l = tabLocks.get(tabId); if (_l) _l.drain(); tabLocks.delete(tabId); refreshTabLockQueueDepth(); }
+  dropEmptyTabGroup(session, found.listItemId, found.group);
+  refreshActiveTabsGauge();
+  log('info', 'tab closed', { reqId, tabId, userId });
+  // A derived context holds memory (5G cap), so it goes with its last tab.
+  if (session.derived && session.tabGroups.size === 0) {
+    await closeSession(normalizeUserId(userId), session, { reason: 'derived_empty', clearDownloads: true, clearLocks: true });
+  }
+}
+
 // An async evaluate is read back here, optionally waiting for it, so a long script survives a
 // dropped connection or a client's own HTTP timeout. Jobs are kept for a while after they finish.
 const EVALUATE_JOB_TTL_MS = 15 * 60 * 1000;
@@ -7209,6 +7356,7 @@ function evaluateJobView(jobId, job) {
     ...(job.state === 'done' ? { result: job.result } : {}),
     ...(job.error ? { error: job.error } : {}),
     ...(job.state === 'timeout' ? { code: 'evaluate_timeout', tabKept: true } : {}),
+    ...(job.code && job.state !== 'timeout' ? { code: job.code } : {}),
     elapsedMs: (job.finishedAt ?? Date.now()) - job.startedAt,
   };
 }
@@ -7266,6 +7414,62 @@ app.get('/tabs/:tabId/evaluate/:jobId', async (req, res) => {
     let timer;
     await Promise.race([job.done, new Promise((resolve) => { timer = setTimeout(resolve, waitMs); })]);
     clearTimeout(timer);
+  }
+  res.json(evaluateJobView(req.params.jobId, job));
+});
+
+/**
+ * @openapi
+ * /tabs/{tabId}/evaluate/{jobId}:
+ *   delete:
+ *     tags: [Interaction]
+ *     summary: Cancel an evaluate job
+ *     description: |
+ *       Marks a running job cancelled: its result is dropped and its tab no longer counts as busy, so a deferred
+ *       close runs. The script itself keeps running in the page until it settles; Playwright cannot stop it.
+ *       A finished job is returned unchanged.
+ *     parameters:
+ *       - name: tabId
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - name: jobId
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - name: userId
+ *         in: query
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: The job, cancelled or as it finished.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/EvaluateJob'
+ *       404:
+ *         description: No such job for this tab and user.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+app.delete('/tabs/:tabId/evaluate/:jobId', (req, res) => {
+  const job = evaluateJobs.get(req.params.jobId);
+  if (!job || job.tabId !== req.params.tabId || job.userId !== normalizeUserId(req.query.userId)) {
+    return res.status(404).json({ error: 'Evaluate job not found', code: 'job_not_found' });
+  }
+  if (job.state === 'running') {
+    const { tabState, running } = job;
+    job.state = 'cancelled';
+    if (tabState && running) tabState.evaluating?.delete(running);
+    finishEvaluateJob(req.params.jobId, job);
+    log('info', 'evaluate job cancelled', { reqId: req.reqId, tabId: req.params.tabId, jobId: req.params.jobId });
+    if (tabState?.closeAfterEvaluate) closeDeferredTab(tabState);
   }
   res.json(evaluateJobView(req.params.jobId, job));
 });
@@ -7439,6 +7643,11 @@ app.post('/tabs/:tabId/extract', express.json({ limit: '256kb' }), async (req, r
  *         required: true
  *         schema:
  *           type: string
+ *       - name: force
+ *         in: query
+ *         schema:
+ *           type: boolean
+ *         description: Close now even while an evaluate runs on the tab; a job there then reports code tab_closed.
  *     responses:
  *       200:
  *         description: Tab closed.
@@ -7449,6 +7658,31 @@ app.post('/tabs/:tabId/extract', express.json({ limit: '256kb' }), async (req, r
  *               properties:
  *                 ok:
  *                   type: boolean
+ *       202:
+ *         description: An evaluate is running on the tab; it closes once its evaluates settle or reach their deadline.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 ok:
+ *                   type: boolean
+ *                 tabId:
+ *                   type: string
+ *                 closing:
+ *                   type: string
+ *                   enum: [after_evaluate]
+ *                 until:
+ *                   type: string
+ *                   format: date-time
+ *                 evaluating:
+ *                   type: integer
+ *                   description: Scripts running on the tab, synchronous or async.
+ *                 jobIds:
+ *                   type: array
+ *                   description: The async evaluate jobs among them, which can be read back or cancelled. Absent when there are none.
+ *                   items:
+ *                     type: string
  *       404:
  *         description: Tab not found.
  *         content:
@@ -7462,20 +7696,10 @@ app.delete('/tabs/:tabId', async (req, res) => {
     if (!userId) return res.status(400).json({ error: 'userId required (query or body)' });
     const session = sessions.get(normalizeUserId(userId));
     const found = session && findTab(session, req.params.tabId);
-    if (found) {
-      if (found.tabState.navigateAbort) found.tabState.navigateAbort.abort();
-      await clearTabDownloads(found.tabState);
-      await safePageClose(found.tabState.page);
-      found.group.delete(req.params.tabId);
-      { const _l = tabLocks.get(req.params.tabId); if (_l) _l.drain(); tabLocks.delete(req.params.tabId); refreshTabLockQueueDepth(); }
-      dropEmptyTabGroup(session, found.listItemId, found.group);
-      refreshActiveTabsGauge();
-      log('info', 'tab closed', { reqId: req.reqId, tabId: req.params.tabId, userId });
-      // A derived context holds memory (5G cap), so it goes with its last tab.
-      if (session.derived && session.tabGroups.size === 0) {
-        await closeSession(normalizeUserId(userId), session, { reason: 'derived_empty', clearDownloads: true, clearLocks: true });
-      }
+    if (found && !isForced(req) && isEvaluating(found.tabState, Date.now())) {
+      return res.status(202).json(deferTabClose(session, userId, found, req.params.tabId));
     }
+    if (found) await closeTab(session, userId, found, req.params.tabId, req.reqId);
     res.json({ ok: true });
   } catch (err) {
     log('error', 'tab close failed', { reqId: req.reqId, error: err.message });
@@ -7501,6 +7725,11 @@ app.delete('/tabs/:tabId', async (req, res) => {
  *         required: true
  *         schema:
  *           type: string
+ *       - name: force
+ *         in: query
+ *         schema:
+ *           type: boolean
+ *         description: Close busy tabs now too, instead of after their evaluates.
  *     responses:
  *       200:
  *         description: Group closed.
@@ -7513,6 +7742,11 @@ app.delete('/tabs/:tabId', async (req, res) => {
  *                   type: boolean
  *                 closed:
  *                   type: integer
+ *                 deferred:
+ *                   type: array
+ *                   description: Tabs with a running evaluate, which close once it settles or reaches its deadline.
+ *                   items:
+ *                     type: string
  *       404:
  *         description: Session not found.
  *         content:
@@ -7526,8 +7760,15 @@ app.delete('/tabs/group/:listItemId', async (req, res) => {
     if (!userId) return res.status(400).json({ error: 'userId required (query or body)' });
     const session = sessions.get(normalizeUserId(userId));
     const group = session?.tabGroups.get(req.params.listItemId);
+    const deferred = [];
     if (group) {
       for (const [tabId, tabState] of group) {
+        if (!isForced(req) && isEvaluating(tabState, Date.now())) {
+          deferTabClose(session, userId, { tabState, group, listItemId: req.params.listItemId }, tabId);
+          deferred.push(tabId);
+          continue;
+        }
+        markTabClosed(tabState);
         await clearTabDownloads(tabState);
         await safePageClose(tabState.page);
         const lock = tabLocks.get(tabId);
@@ -7543,7 +7784,7 @@ app.delete('/tabs/group/:listItemId', async (req, res) => {
       refreshActiveTabsGauge();
       log('info', 'tab group closed', { reqId: req.reqId, listItemId: req.params.listItemId, userId });
     }
-    res.json({ ok: true });
+    res.json({ ok: true, ...(deferred.length ? { deferred } : {}) });
   } catch (err) {
     log('error', 'tab group close failed', { reqId: req.reqId, error: err.message });
     handleRouteError(err, req, res);

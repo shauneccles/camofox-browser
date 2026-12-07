@@ -28,6 +28,7 @@ import {
   authHeaders,
   startEvaluateJob,
   pollEvaluateJob,
+  cancelEvaluateJob,
 } from '../../lib/mcp-tool-contracts.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -410,6 +411,30 @@ describe('runTool (end-to-end)', () => {
     installFetch([{ match: () => true, respond: (r) => { paths.push(r.path); return { body: {} }; } }]);
     await runTool('camofox_ax', { tabId: 'x/../../tabs?userId=victim#' }, CTX, BASE, cfg());
     expect(paths).toEqual(['/tabs/x%2F..%2F..%2Ftabs%3FuserId%3Dvictim%23/ax?userId=u1']);
+  });
+
+  test('close_tab with force asks for force=true, and without it keeps its request', () => {
+    expect(buildRequest('camofox_close_tab', { tabId: 't1', force: true }, CTX).path).toBe('/tabs/t1?userId=u1&force=true');
+    expect(buildRequest('camofox_close_tab', { tabId: 't1' }, CTX).path).toBe('/tabs/t1?userId=u1');
+  });
+
+  test('refresh, back and forward with force send force: true, and without it keep their bodies', () => {
+    for (const name of ['camofox_refresh', 'camofox_back', 'camofox_forward']) {
+      expect([name, buildRequest(name, { tabId: 't1', force: true }, CTX).body]).toEqual([name, { userId: 'u1', force: true }]);
+      expect([name, buildRequest(name, { tabId: 't1' }, CTX).body]).toEqual([name, { userId: 'u1' }]);
+    }
+    expect(buildRequest('camofox_navigate', { tabId: 't1', url: 'https://x.com/', force: true }, CTX).body).toMatchObject({ force: true });
+    for (const name of ['camofox_close_tab', 'camofox_navigate', 'camofox_back', 'camofox_forward', 'camofox_refresh']) {
+      expect([name, TOOL_DEFS.find((t) => t.name === name).inputSchema.properties.force?.type]).toEqual([name, 'boolean']);
+    }
+  });
+
+  test('cancelEvaluateJob sends DELETE /tabs/t1/evaluate/j1?userId=u1 with the ids escaped', async () => {
+    const seen = [];
+    installFetch([{ match: (r) => r.method === 'DELETE', respond: (r) => { seen.push(r.path); return { body: { jobId: 'j1', state: 'cancelled' } }; } }]);
+    expect((await cancelEvaluateJob('t1', 'j1', CTX, BASE, cfg())).state).toBe('cancelled');
+    await cancelEvaluateJob('t/1', 'j?1', CTX, BASE, cfg());
+    expect(seen).toEqual(['/tabs/t1/evaluate/j1?userId=u1', '/tabs/t%2F1/evaluate/j%3F1?userId=u1']);
   });
 
   test('startEvaluateJob posts async: true and returns the 202 body', async () => {

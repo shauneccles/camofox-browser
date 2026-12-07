@@ -98,7 +98,8 @@
               "running",
               "done",
               "timeout",
-              "error"
+              "error",
+              "cancelled"
             ]
           },
           "result": {},
@@ -786,6 +787,10 @@
                   "userId": {
                     "type": "string"
                   },
+                  "force": {
+                    "type": "boolean",
+                    "description": "Navigate even while an evaluate runs on the tab, which ends that script."
+                  },
                   "url": {
                     "type": "string"
                   },
@@ -851,6 +856,16 @@
           },
           "404": {
             "description": "Tab not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An evaluate is running on the tab (code tab_busy, with until, evaluating and, for async jobs, jobIds); wait for it or pass force.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2357,6 +2372,10 @@
                 "properties": {
                   "userId": {
                     "type": "string"
+                  },
+                  "force": {
+                    "type": "boolean",
+                    "description": "Navigate even while an evaluate runs on the tab, which ends that script."
                   }
                 }
               }
@@ -2384,6 +2403,16 @@
           },
           "404": {
             "description": "Tab not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An evaluate is running on the tab (code tab_busy, with until, evaluating and, for async jobs, jobIds); wait for it or pass force.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2423,6 +2452,10 @@
                 "properties": {
                   "userId": {
                     "type": "string"
+                  },
+                  "force": {
+                    "type": "boolean",
+                    "description": "Navigate even while an evaluate runs on the tab, which ends that script."
                   }
                 }
               }
@@ -2450,6 +2483,16 @@
           },
           "404": {
             "description": "Tab not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An evaluate is running on the tab (code tab_busy, with until, evaluating and, for async jobs, jobIds); wait for it or pass force.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2489,6 +2532,10 @@
                 "properties": {
                   "userId": {
                     "type": "string"
+                  },
+                  "force": {
+                    "type": "boolean",
+                    "description": "Navigate even while an evaluate runs on the tab, which ends that script."
                   }
                 }
               }
@@ -2516,6 +2563,16 @@
           },
           "404": {
             "description": "Tab not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An evaluate is running on the tab (code tab_busy, with until, evaluating and, for async jobs, jobIds); wait for it or pass force.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3184,6 +3241,61 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Interaction"
+        ],
+        "summary": "Cancel an evaluate job",
+        "description": "Marks a running job cancelled: its result is dropped and its tab no longer counts as busy, so a deferred\nclose runs. The script itself keeps running in the page until it settles; Playwright cannot stop it.\nA finished job is returned unchanged.\n",
+        "parameters": [
+          {
+            "name": "tabId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job, cancelled or as it finished.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluateJob"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such job for this tab and user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/tabs/{tabId}/extract": {
@@ -3384,6 +3496,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Close now even while an evaluate runs on the tab; a job there then reports code tab_closed."
           }
         ],
         "responses": {
@@ -3396,6 +3516,45 @@
                   "properties": {
                     "ok": {
                       "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "An evaluate is running on the tab; it closes once its evaluates settle or reach their deadline.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "tabId": {
+                      "type": "string"
+                    },
+                    "closing": {
+                      "type": "string",
+                      "enum": [
+                        "after_evaluate"
+                      ]
+                    },
+                    "until": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "evaluating": {
+                      "type": "integer",
+                      "description": "Scripts running on the tab, synchronous or async."
+                    },
+                    "jobIds": {
+                      "type": "array",
+                      "description": "The async evaluate jobs among them, which can be read back or cancelled. Absent when there are none.",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   }
                 }
@@ -3437,6 +3596,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Close busy tabs now too, instead of after their evaluates."
           }
         ],
         "responses": {
@@ -3452,6 +3619,13 @@
                     },
                     "closed": {
                       "type": "integer"
+                    },
+                    "deferred": {
+                      "type": "array",
+                      "description": "Tabs with a running evaluate, which close once it settles or reaches its deadline.",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   }
                 }

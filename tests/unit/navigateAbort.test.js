@@ -42,11 +42,11 @@ describe('Navigate abort on tab deletion', () => {
   });
 
   test('DELETE /tabs/:tabId aborts navigateAbort before page close', () => {
-    // The delete handler should call .abort() on navigateAbort
-    // Find the DELETE handler section
+    // The delete handler closes through closeTab, which should call .abort() on navigateAbort
+    expect(serverSource.slice(serverSource.indexOf("app.delete('/tabs/:tabId'"), serverSource.indexOf("app.delete('/tabs/:tabId'") + 800)).toContain('closeTab(');
     const deleteSection = serverSource.slice(
-      serverSource.indexOf("app.delete('/tabs/:tabId'"),
-      serverSource.indexOf("app.delete('/tabs/:tabId'") + 800,
+      serverSource.indexOf('async function closeTab('),
+      serverSource.indexOf('async function closeTab(') + 800,
     );
     expect(deleteSection).toContain('navigateAbort');
     expect(deleteSection).toContain('.abort()');

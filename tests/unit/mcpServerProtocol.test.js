@@ -325,10 +325,39 @@ describe('MCP tasks for a long evaluate', () => {
     expect(first.ttlMs).toBe(task.ttlMs);
   });
 
-  test('tasks/cancel refuses', async () => {
+  test('tasks/cancel cancels the job and answers cancelled', async () => {
+    const seen = [];
+    routeFetch([started, { method: 'DELETE', respond: (r) => { seen.push(r.path); return { body: { jobId: 'j1', state: 'cancelled', elapsedMs: 3 } }; } }]);
     const rpc = await rawSession();
-    const { error } = await rpc('tasks/cancel', { taskId: 't1:j1:1:kn4:u1' });
-    expect(error).toBeDefined();
+    const { result: task } = await rpc('tools/call', longEvaluate);
+    const { result } = await rpc('tasks/cancel', { taskId: task.taskId });
+    expect(result).toMatchObject({ taskId: task.taskId, status: 'cancelled', createdAt: task.createdAt, ttlMs: task.ttlMs });
+    expect(seen).toEqual(['/tabs/t1/evaluate/j1?userId=u1']);
+  });
+
+  test('tasks/cancel on a finished job is -32602', async () => {
+    routeFetch([started, { method: 'DELETE', respond: () => ({ body: done }) }]);
+    const rpc = await rawSession();
+    const { result: task } = await rpc('tools/call', longEvaluate);
+    const { error } = await rpc('tasks/cancel', { taskId: task.taskId });
+    expect(error.code).toBe(-32602);
+    expect(error.message).toMatch(/already finished/);
+  });
+
+  test('tasks/get maps cancelled', async () => {
+    routeFetch([started, { method: 'GET', respond: () => ({ body: { jobId: 'j1', state: 'cancelled', elapsedMs: 3 } }) }]);
+    const rpc = await rawSession();
+    const { result: task } = await rpc('tools/call', longEvaluate);
+    expect((await rpc('tasks/get', { taskId: task.taskId })).result.status).toBe('cancelled');
+  });
+
+  test('a working task carries a status message', async () => {
+    routeFetch([started, { method: 'GET', respond: () => ({ body: { jobId: 'j1', state: 'running', elapsedMs: 12400 } }) }]);
+    const rpc = await rawSession();
+    const { result: task } = await rpc('tools/call', longEvaluate);
+    const { result } = await rpc('tasks/get', { taskId: task.taskId });
+    expect(result.status).toBe('working');
+    expect(result.statusMessage).toBe('camofox_evaluate running 12 s of 60 s on tab t1; keep the tab open until it finishes');
   });
 });
 
