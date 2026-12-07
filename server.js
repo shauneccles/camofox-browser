@@ -65,7 +65,9 @@ import { installViewportTransportShim } from './lib/viewport-transport-shim.js';
 import { createVirtualDisplayRegistry } from './lib/plugin-capabilities.js';
 import { killProcessIds } from './lib/browser-processes.js';
 import { createHealthProbe } from './lib/health-probe.js';
+import { parseTabViewport, parseScreenshotOptions, captureCapabilities } from './lib/capture-options.js';
 import { evaluateWorldError, sourceForWorld } from './lib/evaluate-world.js';
+import { getUserPersistencePaths } from './lib/persistence.js';
 import { snapshotOwnedBrowserProcesses, survivingOwnedBrowserProcesses, completedBrowserProfilePaths } from './lib/process-ownership.js';
 import { killWindowsProcessTree, refreshWindowsProcesses } from './lib/windows-processes.js';
 import {
@@ -1490,6 +1492,8 @@ function normalizeUserId(userId) {
 }
 
 const sessionCreations = new Map();
+// Context options of derived (sized, scaled) sessions, keyed by their session id.
+const derivedSessionOptions = new Map();
 const sessionTeardowns = new Map();
 
 function clearSessionLocks(session) {
@@ -1567,6 +1571,10 @@ async function closeSessionImpl(userId, session, {
     .catch((err) => { log('warn', 'context close did not settle', { userId: key, error: err.message }); });
   sessions.delete(key);
   await pluginEvents.emitAsync('session:destroyed', { userId: key, reason });
+  if (derivedSessionOptions.delete(key)) {
+    // The interval checkpoint can write a profile for a live derived session; it must not outlive it.
+    await fs.promises.rm(getUserPersistencePaths(CONFIG.profileDir, key).userDir, { recursive: true, force: true }).catch(() => {});
+  }
 
   refreshActiveTabsGauge();
 }
@@ -1642,6 +1650,7 @@ async function getSession(userId, { trace = false } = {}) {
           directIdentity: CONFIG.directIdentity,
         }),
       };
+      const derivedOptions = derivedSessionOptions.get(key);
       let sessionProxy = null;
       if (proxyPool?.canRotateSessions) {
         sessionProxy = proxyPool.getNext(`ctx-${key}-${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}`);
@@ -1653,6 +1662,8 @@ async function getSession(userId, { trace = false } = {}) {
         log('info', 'session proxy assigned', { userId: key, proxy: sessionProxy.server });
       }
       await pluginEvents.emitAsync('session:creating', { userId: key, contextOptions });
+      // After the emit: the persistence plugin would swap storageState for a saved file under this key.
+      if (derivedOptions) Object.assign(contextOptions, derivedOptions);
       const context = await b.newContext(contextOptions);
 
       let tracePath = null;
@@ -1668,9 +1679,10 @@ async function getSession(userId, { trace = false } = {}) {
         }
       }
 
-      const created = { context, tabGroups: new Map(), pageLeases: new Set(), lastAccess: Date.now(), proxySessionId: sessionProxy?.sessionId || null, tracePath };
+      const created = { context, tabGroups: new Map(), pageLeases: new Set(), lastAccess: Date.now(), proxySessionId: sessionProxy?.sessionId || null, tracePath, derived: !!derivedOptions };
       sessions.set(key, created);
-      await pluginEvents.emitAsync('session:created', { userId: key, context });
+      // Derived sessions stay out of persistence: no bootstrap cookies and no checkpoint on close.
+      if (!derivedOptions) await pluginEvents.emitAsync('session:created', { userId: key, context });
       log('info', 'session created', {
         userId: key,
         proxyMode: proxyPool?.mode || null,
@@ -3354,6 +3366,7 @@ app.get('/health', (req, res) => {
     browserRunning: running,
     activeTabs: getTotalTabCount(),
     activeSessions: sessions.size,
+    capture: captureCapabilities(viewportShimInstalled),
     consecutiveFailures: Array.from(userNavHealth.values())
       .reduce((sum, h) => sum + h.consecutiveNavFailures, 0),
     memory: { rssMb, heapUsedMb, nativeMemMb, cgroup: cgroupMemory() },
@@ -3578,7 +3591,29 @@ app.post('/tabs', async (req, res) => {
     createdTabId = null;
   };
   try {
-    const { userId, sessionKey, listItemId, url, trace } = req.body;
+    const { sessionKey, listItemId, url, trace } = req.body;
+    const capture = parseTabViewport(req.body);
+    if (!capture.ok) return res.status(400).json({ error: capture.error });
+    if ((capture.viewport || capture.scale !== null) && !viewportShimInstalled) {
+      return res.status(501).json({ error: 'viewport control unsupported on this browser build', code: 'viewport_unsupported' });
+    }
+    let userId = req.body.userId;
+    const baseUserId = userId;
+    if (userId && capture.scale !== null) {
+      // Scale is fixed per context, so a scaled tab lives in a derived context that shares the persona's cookies.
+      const size = capture.viewport ?? { width: 1920, height: 1024 };
+      userId = `${baseUserId}~${size.width}x${size.height}@${capture.scale}`;
+      req.body.userId = userId;
+      const key = normalizeUserId(userId);
+      if (!sessions.has(key)) {
+        const base = await getSession(baseUserId);
+        derivedSessionOptions.set(key, {
+          viewport: size,
+          deviceScaleFactor: capture.scale,
+          storageState: await base.context.storageState(),
+        });
+      }
+    }
     // Accept both sessionKey (preferred) and listItemId (legacy) for backward compatibility
     const resolvedSessionKey = sessionKey || listItemId;
     if (!userId || !resolvedSessionKey) {
@@ -3649,6 +3684,10 @@ app.post('/tabs', async (req, res) => {
         throw new Error('tab create abandoned after the route deadline');
       }
 
+      // A scaled tab already got its size from the derived context.
+      if (capture.viewport && capture.scale === null) await page.setViewportSize(capture.viewport);
+      if (capture.colorScheme) await page.emulateMedia({ colorScheme: capture.colorScheme });
+
       if (url) {
         const urlErr = validateUrl(url);
         if (urlErr) throw Object.assign(new Error(urlErr), { statusCode: 400 });
@@ -3706,6 +3745,7 @@ app.post('/tabs', async (req, res) => {
       log('info', 'tab created', { reqId: req.reqId, tabId, userId, sessionKey: resolvedSessionKey, url: page.url() });
       return {
         tabId,
+        ...(userId !== baseUserId ? { userId } : {}),
         url: page.url(),
         httpStatus: tabState.lastNavigationHttpStatus,
         navigationOk: tabState.lastNavigationHttpStatus === null || tabState.lastNavigationHttpStatus < 400,
@@ -6889,7 +6929,9 @@ app.get('/tabs/:tabId/screenshot', async (req, res) => {
     session.lastAccess = Date.now();
     
     const { tabState } = found;
-    const buffer = await tabState.page.screenshot({ type: 'png', fullPage });
+    const shot = parseScreenshotOptions(req.query);
+    if (!shot.ok) return res.status(400).json({ error: shot.error });
+    const buffer = await tabState.page.screenshot({ type: 'png', fullPage, ...shot.options });
     pluginEvents.emit('tab:screenshot', { userId, tabId: req.params.tabId, buffer });
     res.set('Content-Type', 'image/png');
     res.send(buffer);
@@ -7318,6 +7360,10 @@ app.delete('/tabs/:tabId', async (req, res) => {
       dropEmptyTabGroup(session, found.listItemId, found.group);
       refreshActiveTabsGauge();
       log('info', 'tab closed', { reqId: req.reqId, tabId: req.params.tabId, userId });
+      // A derived context holds memory (5G cap), so it goes with its last tab.
+      if (session.derived && session.tabGroups.size === 0) {
+        await closeSession(normalizeUserId(userId), session, { reason: 'derived_empty', clearDownloads: true, clearLocks: true });
+      }
     }
     res.json({ ok: true });
   } catch (err) {
