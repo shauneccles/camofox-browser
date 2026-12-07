@@ -9,6 +9,7 @@
     "persistence": { "enabled": true },
     "persistence-interval": { "enabled": true, "intervalMs": 300000 },
     "vnc": { "enabled": false, "resolution": "1920x1080" },
-    "network-capture": { "enabled": false }
+    "network-capture": { "enabled": false },
+    "real-gpu": { "enabled": false }
   }
 }

@@ -1,0 +1,1307 @@
+{
+ "glx": {
+  "vendor": "Microsoft Corporation",
+  "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+  "version": "4.6 (Compatibility Profile) Mesa 26.0.8-1ubuntu0.3",
+  "direct": true,
+  "accelerated": true
+ },
+ "webgl": {
+  "webgl": {
+   "vendor": "Microsoft Corporation",
+   "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+   "extensions": [
+    "ANGLE_instanced_arrays",
+    "EXT_blend_minmax",
+    "EXT_color_buffer_half_float",
+    "EXT_depth_clamp",
+    "EXT_float_blend",
+    "EXT_frag_depth",
+    "EXT_polygon_offset_clamp",
+    "EXT_shader_texture_lod",
+    "EXT_sRGB",
+    "EXT_texture_compression_bptc",
+    "EXT_texture_compression_rgtc",
+    "EXT_texture_filter_anisotropic",
+    "OES_element_index_uint",
+    "OES_fbo_render_mipmap",
+    "OES_standard_derivatives",
+    "OES_texture_float",
+    "OES_texture_float_linear",
+    "OES_texture_half_float",
+    "OES_texture_half_float_linear",
+    "OES_vertex_array_object",
+    "WEBGL_color_buffer_float",
+    "WEBGL_compressed_texture_astc",
+    "WEBGL_compressed_texture_etc",
+    "WEBGL_compressed_texture_s3tc",
+    "WEBGL_compressed_texture_s3tc_srgb",
+    "WEBGL_debug_renderer_info",
+    "WEBGL_debug_shaders",
+    "WEBGL_depth_texture",
+    "WEBGL_draw_buffers",
+    "WEBGL_lose_context"
+   ],
+   "params": {
+    "2849": {
+     "name": "LINE_WIDTH",
+     "value": 1
+    },
+    "2884": {
+     "name": "CULL_FACE",
+     "value": false
+    },
+    "2885": {
+     "name": "CULL_FACE_MODE",
+     "value": 1029
+    },
+    "2886": {
+     "name": "FRONT_FACE",
+     "value": 2305
+    },
+    "2928": {
+     "name": "DEPTH_RANGE",
+     "value": [
+      0,
+      1
+     ]
+    },
+    "2929": {
+     "name": "DEPTH_TEST",
+     "value": false
+    },
+    "2930": {
+     "name": "DEPTH_WRITEMASK",
+     "value": true
+    },
+    "2931": {
+     "name": "DEPTH_CLEAR_VALUE",
+     "value": 1
+    },
+    "2932": {
+     "name": "DEPTH_FUNC",
+     "value": 513
+    },
+    "2960": {
+     "name": "STENCIL_TEST",
+     "value": false
+    },
+    "2961": {
+     "name": "STENCIL_CLEAR_VALUE",
+     "value": 0
+    },
+    "2962": {
+     "name": "STENCIL_FUNC",
+     "value": 519
+    },
+    "2963": {
+     "name": "STENCIL_VALUE_MASK",
+     "value": 255
+    },
+    "2964": {
+     "name": "STENCIL_FAIL",
+     "value": 7680
+    },
+    "2965": {
+     "name": "STENCIL_PASS_DEPTH_FAIL",
+     "value": 7680
+    },
+    "2966": {
+     "name": "STENCIL_PASS_DEPTH_PASS",
+     "value": 7680
+    },
+    "2967": {
+     "name": "STENCIL_REF",
+     "value": 0
+    },
+    "2968": {
+     "name": "STENCIL_WRITEMASK",
+     "value": 255
+    },
+    "2978": {
+     "name": "VIEWPORT",
+     "value": [
+      0,
+      0,
+      300,
+      150
+     ]
+    },
+    "3024": {
+     "name": "DITHER",
+     "value": true
+    },
+    "3042": {
+     "name": "BLEND",
+     "value": false
+    },
+    "3088": {
+     "name": "SCISSOR_BOX",
+     "value": [
+      0,
+      0,
+      300,
+      150
+     ]
+    },
+    "3089": {
+     "name": "SCISSOR_TEST",
+     "value": false
+    },
+    "3106": {
+     "name": "COLOR_CLEAR_VALUE",
+     "value": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "3317": {
+     "name": "UNPACK_ALIGNMENT",
+     "value": 4
+    },
+    "3333": {
+     "name": "PACK_ALIGNMENT",
+     "value": 4
+    },
+    "3379": {
+     "name": "MAX_TEXTURE_SIZE",
+     "value": 16384
+    },
+    "3386": {
+     "name": "MAX_VIEWPORT_DIMS",
+     "value": [
+      16384,
+      16384
+     ]
+    },
+    "3408": {
+     "name": "SUBPIXEL_BITS",
+     "value": 4
+    },
+    "3410": {
+     "name": "RED_BITS",
+     "value": 8
+    },
+    "3411": {
+     "name": "GREEN_BITS",
+     "value": 8
+    },
+    "3412": {
+     "name": "BLUE_BITS",
+     "value": 8
+    },
+    "3413": {
+     "name": "ALPHA_BITS",
+     "value": 8
+    },
+    "3414": {
+     "name": "DEPTH_BITS",
+     "value": 24
+    },
+    "3415": {
+     "name": "STENCIL_BITS",
+     "value": 0
+    },
+    "7936": {
+     "name": "VENDOR",
+     "value": "Mozilla"
+    },
+    "7937": {
+     "name": "RENDERER",
+     "value": "Generic Renderer"
+    },
+    "7938": {
+     "name": "VERSION",
+     "value": "WebGL 1.0"
+    },
+    "10752": {
+     "name": "POLYGON_OFFSET_UNITS",
+     "value": 0
+    },
+    "32773": {
+     "name": "BLEND_COLOR",
+     "value": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "32777": {
+     "name": "BLEND_EQUATION_RGB",
+     "value": 32774
+    },
+    "32823": {
+     "name": "POLYGON_OFFSET_FILL",
+     "value": false
+    },
+    "32824": {
+     "name": "POLYGON_OFFSET_FACTOR",
+     "value": 0
+    },
+    "32926": {
+     "name": "SAMPLE_ALPHA_TO_COVERAGE",
+     "value": false
+    },
+    "32928": {
+     "name": "SAMPLE_COVERAGE",
+     "value": false
+    },
+    "32936": {
+     "name": "SAMPLE_BUFFERS",
+     "value": 1
+    },
+    "32937": {
+     "name": "SAMPLES",
+     "value": 4
+    },
+    "32938": {
+     "name": "SAMPLE_COVERAGE_VALUE",
+     "value": 1
+    },
+    "32939": {
+     "name": "SAMPLE_COVERAGE_INVERT",
+     "value": false
+    },
+    "32968": {
+     "name": "BLEND_DST_RGB",
+     "value": 0
+    },
+    "32969": {
+     "name": "BLEND_SRC_RGB",
+     "value": 1
+    },
+    "32970": {
+     "name": "BLEND_DST_ALPHA",
+     "value": 0
+    },
+    "32971": {
+     "name": "BLEND_SRC_ALPHA",
+     "value": 1
+    },
+    "33170": {
+     "name": "GENERATE_MIPMAP_HINT",
+     "value": 4352
+    },
+    "33901": {
+     "name": "ALIASED_POINT_SIZE_RANGE",
+     "value": [
+      1,
+      255
+     ]
+    },
+    "33902": {
+     "name": "ALIASED_LINE_WIDTH_RANGE",
+     "value": [
+      1,
+      1
+     ]
+    },
+    "34016": {
+     "name": "ACTIVE_TEXTURE",
+     "value": 33984
+    },
+    "34024": {
+     "name": "MAX_RENDERBUFFER_SIZE",
+     "value": 16384
+    },
+    "34047": {
+     "name": "MAX_TEXTURE_MAX_ANISOTROPY_EXT",
+     "value": 16
+    },
+    "34076": {
+     "name": "MAX_CUBE_MAP_TEXTURE_SIZE",
+     "value": 16384
+    },
+    "34383": {
+     "name": "DEPTH_CLAMP_EXT",
+     "value": false
+    },
+    "34467": {
+     "name": "COMPRESSED_TEXTURE_FORMATS",
+     "value": [
+      36492,
+      36493,
+      36494,
+      36495,
+      36283,
+      36284,
+      36285,
+      36286,
+      37808,
+      37809,
+      37810,
+      37811,
+      37812,
+      37813,
+      37814,
+      37815,
+      37816,
+      37817,
+      37818,
+      37819,
+      37820,
+      37821,
+      37840,
+      37841,
+      37842,
+      37843,
+      37844,
+      37845,
+      37846,
+      37847,
+      37848,
+      37849,
+      37850,
+      37851,
+      37852,
+      37853,
+      37488,
+      37489,
+      37490,
+      37491,
+      37492,
+      37494,
+      37496,
+      37497,
+      37493,
+      37495,
+      33776,
+      33777,
+      33778,
+      33779,
+      35916,
+      35917,
+      35918,
+      35919
+     ]
+    },
+    "34816": {
+     "name": "STENCIL_BACK_FUNC",
+     "value": 519
+    },
+    "34817": {
+     "name": "STENCIL_BACK_FAIL",
+     "value": 7680
+    },
+    "34818": {
+     "name": "STENCIL_BACK_PASS_DEPTH_FAIL",
+     "value": 7680
+    },
+    "34819": {
+     "name": "STENCIL_BACK_PASS_DEPTH_PASS",
+     "value": 7680
+    },
+    "34852": {
+     "name": "MAX_DRAW_BUFFERS",
+     "value": 8
+    },
+    "34853": {
+     "name": "DRAW_BUFFER0",
+     "value": 1029
+    },
+    "34854": {
+     "name": "DRAW_BUFFER1",
+     "value": 0
+    },
+    "34855": {
+     "name": "DRAW_BUFFER2",
+     "value": 0
+    },
+    "34856": {
+     "name": "DRAW_BUFFER3",
+     "value": 0
+    },
+    "34857": {
+     "name": "DRAW_BUFFER4",
+     "value": 0
+    },
+    "34858": {
+     "name": "DRAW_BUFFER5",
+     "value": 0
+    },
+    "34859": {
+     "name": "DRAW_BUFFER6",
+     "value": 0
+    },
+    "34860": {
+     "name": "DRAW_BUFFER7",
+     "value": 0
+    },
+    "34877": {
+     "name": "BLEND_EQUATION_ALPHA",
+     "value": 32774
+    },
+    "34921": {
+     "name": "MAX_VERTEX_ATTRIBS",
+     "value": 16
+    },
+    "34930": {
+     "name": "MAX_TEXTURE_IMAGE_UNITS",
+     "value": 32
+    },
+    "35660": {
+     "name": "MAX_VERTEX_TEXTURE_IMAGE_UNITS",
+     "value": 32
+    },
+    "35661": {
+     "name": "MAX_COMBINED_TEXTURE_IMAGE_UNITS",
+     "value": 160
+    },
+    "35723": {
+     "name": "FRAGMENT_SHADER_DERIVATIVE_HINT",
+     "value": 4352
+    },
+    "35724": {
+     "name": "SHADING_LANGUAGE_VERSION",
+     "value": "WebGL GLSL ES 1.0"
+    },
+    "35738": {
+     "name": "IMPLEMENTATION_COLOR_READ_TYPE",
+     "value": 5121
+    },
+    "35739": {
+     "name": "IMPLEMENTATION_COLOR_READ_FORMAT",
+     "value": 6408
+    },
+    "36003": {
+     "name": "STENCIL_BACK_REF",
+     "value": 0
+    },
+    "36004": {
+     "name": "STENCIL_BACK_VALUE_MASK",
+     "value": 255
+    },
+    "36005": {
+     "name": "STENCIL_BACK_WRITEMASK",
+     "value": 255
+    },
+    "36063": {
+     "name": "MAX_COLOR_ATTACHMENTS",
+     "value": 8
+    },
+    "36347": {
+     "name": "MAX_VERTEX_UNIFORM_VECTORS",
+     "value": 4088
+    },
+    "36348": {
+     "name": "MAX_VARYING_VECTORS",
+     "value": 32
+    },
+    "36349": {
+     "name": "MAX_FRAGMENT_UNIFORM_VECTORS",
+     "value": 4095
+    },
+    "36379": {
+     "name": "POLYGON_OFFSET_CLAMP_EXT",
+     "value": 0
+    },
+    "37440": {
+     "name": "UNPACK_FLIP_Y_WEBGL",
+     "value": false
+    },
+    "37441": {
+     "name": "UNPACK_PREMULTIPLY_ALPHA_WEBGL",
+     "value": false
+    },
+    "37443": {
+     "name": "UNPACK_COLORSPACE_CONVERSION_WEBGL",
+     "value": 37444
+    },
+    "37445": {
+     "name": "UNMASKED_VENDOR_WEBGL",
+     "value": "Microsoft Corporation"
+    },
+    "37446": {
+     "name": "UNMASKED_RENDERER_WEBGL",
+     "value": "D3D12 (NVIDIA GeForce RTX 3080 Ti)"
+    }
+   },
+   "precision": {
+    "35633,36336": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35633,36337": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35633,36338": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35633,36339": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35633,36340": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35633,36341": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35632,36336": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35632,36337": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35632,36338": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35632,36339": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35632,36340": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35632,36341": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    }
+   }
+  },
+  "webgl2": {
+   "vendor": "Microsoft Corporation",
+   "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+   "extensions": [
+    "EXT_color_buffer_float",
+    "EXT_depth_clamp",
+    "EXT_float_blend",
+    "EXT_polygon_offset_clamp",
+    "EXT_texture_compression_bptc",
+    "EXT_texture_compression_rgtc",
+    "EXT_texture_filter_anisotropic",
+    "OES_draw_buffers_indexed",
+    "OES_texture_float_linear",
+    "WEBGL_compressed_texture_astc",
+    "WEBGL_compressed_texture_etc",
+    "WEBGL_compressed_texture_s3tc",
+    "WEBGL_compressed_texture_s3tc_srgb",
+    "WEBGL_debug_renderer_info",
+    "WEBGL_debug_shaders",
+    "WEBGL_lose_context"
+   ],
+   "params": {
+    "2849": {
+     "name": "LINE_WIDTH",
+     "value": 1
+    },
+    "2884": {
+     "name": "CULL_FACE",
+     "value": false
+    },
+    "2885": {
+     "name": "CULL_FACE_MODE",
+     "value": 1029
+    },
+    "2886": {
+     "name": "FRONT_FACE",
+     "value": 2305
+    },
+    "2928": {
+     "name": "DEPTH_RANGE",
+     "value": [
+      0,
+      1
+     ]
+    },
+    "2929": {
+     "name": "DEPTH_TEST",
+     "value": false
+    },
+    "2930": {
+     "name": "DEPTH_WRITEMASK",
+     "value": true
+    },
+    "2931": {
+     "name": "DEPTH_CLEAR_VALUE",
+     "value": 1
+    },
+    "2932": {
+     "name": "DEPTH_FUNC",
+     "value": 513
+    },
+    "2960": {
+     "name": "STENCIL_TEST",
+     "value": false
+    },
+    "2961": {
+     "name": "STENCIL_CLEAR_VALUE",
+     "value": 0
+    },
+    "2962": {
+     "name": "STENCIL_FUNC",
+     "value": 519
+    },
+    "2963": {
+     "name": "STENCIL_VALUE_MASK",
+     "value": 255
+    },
+    "2964": {
+     "name": "STENCIL_FAIL",
+     "value": 7680
+    },
+    "2965": {
+     "name": "STENCIL_PASS_DEPTH_FAIL",
+     "value": 7680
+    },
+    "2966": {
+     "name": "STENCIL_PASS_DEPTH_PASS",
+     "value": 7680
+    },
+    "2967": {
+     "name": "STENCIL_REF",
+     "value": 0
+    },
+    "2968": {
+     "name": "STENCIL_WRITEMASK",
+     "value": 255
+    },
+    "2978": {
+     "name": "VIEWPORT",
+     "value": [
+      0,
+      0,
+      300,
+      150
+     ]
+    },
+    "3024": {
+     "name": "DITHER",
+     "value": true
+    },
+    "3042": {
+     "name": "BLEND",
+     "value": false
+    },
+    "3074": {
+     "name": "READ_BUFFER",
+     "value": 1029
+    },
+    "3088": {
+     "name": "SCISSOR_BOX",
+     "value": [
+      0,
+      0,
+      300,
+      150
+     ]
+    },
+    "3089": {
+     "name": "SCISSOR_TEST",
+     "value": false
+    },
+    "3106": {
+     "name": "COLOR_CLEAR_VALUE",
+     "value": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "3314": {
+     "name": "UNPACK_ROW_LENGTH",
+     "value": 0
+    },
+    "3315": {
+     "name": "UNPACK_SKIP_ROWS",
+     "value": 0
+    },
+    "3316": {
+     "name": "UNPACK_SKIP_PIXELS",
+     "value": 0
+    },
+    "3317": {
+     "name": "UNPACK_ALIGNMENT",
+     "value": 4
+    },
+    "3330": {
+     "name": "PACK_ROW_LENGTH",
+     "value": 0
+    },
+    "3331": {
+     "name": "PACK_SKIP_ROWS",
+     "value": 0
+    },
+    "3332": {
+     "name": "PACK_SKIP_PIXELS",
+     "value": 0
+    },
+    "3333": {
+     "name": "PACK_ALIGNMENT",
+     "value": 4
+    },
+    "3379": {
+     "name": "MAX_TEXTURE_SIZE",
+     "value": 16384
+    },
+    "3386": {
+     "name": "MAX_VIEWPORT_DIMS",
+     "value": [
+      16384,
+      16384
+     ]
+    },
+    "3408": {
+     "name": "SUBPIXEL_BITS",
+     "value": 4
+    },
+    "3410": {
+     "name": "RED_BITS",
+     "value": 8
+    },
+    "3411": {
+     "name": "GREEN_BITS",
+     "value": 8
+    },
+    "3412": {
+     "name": "BLUE_BITS",
+     "value": 8
+    },
+    "3413": {
+     "name": "ALPHA_BITS",
+     "value": 8
+    },
+    "3414": {
+     "name": "DEPTH_BITS",
+     "value": 24
+    },
+    "3415": {
+     "name": "STENCIL_BITS",
+     "value": 0
+    },
+    "7936": {
+     "name": "VENDOR",
+     "value": "Mozilla"
+    },
+    "7937": {
+     "name": "RENDERER",
+     "value": "Generic Renderer"
+    },
+    "7938": {
+     "name": "VERSION",
+     "value": "WebGL 2.0"
+    },
+    "10752": {
+     "name": "POLYGON_OFFSET_UNITS",
+     "value": 0
+    },
+    "32773": {
+     "name": "BLEND_COLOR",
+     "value": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "32777": {
+     "name": "BLEND_EQUATION_RGB",
+     "value": 32774
+    },
+    "32823": {
+     "name": "POLYGON_OFFSET_FILL",
+     "value": false
+    },
+    "32824": {
+     "name": "POLYGON_OFFSET_FACTOR",
+     "value": 0
+    },
+    "32877": {
+     "name": "UNPACK_SKIP_IMAGES",
+     "value": 0
+    },
+    "32878": {
+     "name": "UNPACK_IMAGE_HEIGHT",
+     "value": 0
+    },
+    "32883": {
+     "name": "MAX_3D_TEXTURE_SIZE",
+     "value": 2048
+    },
+    "32926": {
+     "name": "SAMPLE_ALPHA_TO_COVERAGE",
+     "value": false
+    },
+    "32928": {
+     "name": "SAMPLE_COVERAGE",
+     "value": false
+    },
+    "32936": {
+     "name": "SAMPLE_BUFFERS",
+     "value": 1
+    },
+    "32937": {
+     "name": "SAMPLES",
+     "value": 4
+    },
+    "32938": {
+     "name": "SAMPLE_COVERAGE_VALUE",
+     "value": 1
+    },
+    "32939": {
+     "name": "SAMPLE_COVERAGE_INVERT",
+     "value": false
+    },
+    "32968": {
+     "name": "BLEND_DST_RGB",
+     "value": 0
+    },
+    "32969": {
+     "name": "BLEND_SRC_RGB",
+     "value": 1
+    },
+    "32970": {
+     "name": "BLEND_DST_ALPHA",
+     "value": 0
+    },
+    "32971": {
+     "name": "BLEND_SRC_ALPHA",
+     "value": 1
+    },
+    "33000": {
+     "name": "MAX_ELEMENTS_VERTICES",
+     "value": 3000
+    },
+    "33001": {
+     "name": "MAX_ELEMENTS_INDICES",
+     "value": 3000
+    },
+    "33170": {
+     "name": "GENERATE_MIPMAP_HINT",
+     "value": 4352
+    },
+    "33901": {
+     "name": "ALIASED_POINT_SIZE_RANGE",
+     "value": [
+      1,
+      255
+     ]
+    },
+    "33902": {
+     "name": "ALIASED_LINE_WIDTH_RANGE",
+     "value": [
+      1,
+      1
+     ]
+    },
+    "34016": {
+     "name": "ACTIVE_TEXTURE",
+     "value": 33984
+    },
+    "34024": {
+     "name": "MAX_RENDERBUFFER_SIZE",
+     "value": 16384
+    },
+    "34045": {
+     "name": "MAX_TEXTURE_LOD_BIAS",
+     "value": 16
+    },
+    "34047": {
+     "name": "MAX_TEXTURE_MAX_ANISOTROPY_EXT",
+     "value": 16
+    },
+    "34076": {
+     "name": "MAX_CUBE_MAP_TEXTURE_SIZE",
+     "value": 16384
+    },
+    "34383": {
+     "name": "DEPTH_CLAMP_EXT",
+     "value": false
+    },
+    "34467": {
+     "name": "COMPRESSED_TEXTURE_FORMATS",
+     "value": [
+      36492,
+      36493,
+      36494,
+      36495,
+      36283,
+      36284,
+      36285,
+      36286,
+      37808,
+      37809,
+      37810,
+      37811,
+      37812,
+      37813,
+      37814,
+      37815,
+      37816,
+      37817,
+      37818,
+      37819,
+      37820,
+      37821,
+      37840,
+      37841,
+      37842,
+      37843,
+      37844,
+      37845,
+      37846,
+      37847,
+      37848,
+      37849,
+      37850,
+      37851,
+      37852,
+      37853,
+      37488,
+      37489,
+      37490,
+      37491,
+      37492,
+      37494,
+      37496,
+      37497,
+      37493,
+      37495,
+      33776,
+      33777,
+      33778,
+      33779,
+      35916,
+      35917,
+      35918,
+      35919
+     ]
+    },
+    "34816": {
+     "name": "STENCIL_BACK_FUNC",
+     "value": 519
+    },
+    "34817": {
+     "name": "STENCIL_BACK_FAIL",
+     "value": 7680
+    },
+    "34818": {
+     "name": "STENCIL_BACK_PASS_DEPTH_FAIL",
+     "value": 7680
+    },
+    "34819": {
+     "name": "STENCIL_BACK_PASS_DEPTH_PASS",
+     "value": 7680
+    },
+    "34852": {
+     "name": "MAX_DRAW_BUFFERS",
+     "value": 8
+    },
+    "34853": {
+     "name": "DRAW_BUFFER0",
+     "value": 1029
+    },
+    "34854": {
+     "name": "DRAW_BUFFER1",
+     "value": 0
+    },
+    "34855": {
+     "name": "DRAW_BUFFER2",
+     "value": 0
+    },
+    "34856": {
+     "name": "DRAW_BUFFER3",
+     "value": 0
+    },
+    "34857": {
+     "name": "DRAW_BUFFER4",
+     "value": 0
+    },
+    "34858": {
+     "name": "DRAW_BUFFER5",
+     "value": 0
+    },
+    "34859": {
+     "name": "DRAW_BUFFER6",
+     "value": 0
+    },
+    "34860": {
+     "name": "DRAW_BUFFER7",
+     "value": 0
+    },
+    "34877": {
+     "name": "BLEND_EQUATION_ALPHA",
+     "value": 32774
+    },
+    "34921": {
+     "name": "MAX_VERTEX_ATTRIBS",
+     "value": 16
+    },
+    "34930": {
+     "name": "MAX_TEXTURE_IMAGE_UNITS",
+     "value": 32
+    },
+    "35071": {
+     "name": "MAX_ARRAY_TEXTURE_LAYERS",
+     "value": 2048
+    },
+    "35076": {
+     "name": "MIN_PROGRAM_TEXEL_OFFSET",
+     "value": -8
+    },
+    "35077": {
+     "name": "MAX_PROGRAM_TEXEL_OFFSET",
+     "value": 7
+    },
+    "35371": {
+     "name": "MAX_VERTEX_UNIFORM_BLOCKS",
+     "value": 14
+    },
+    "35373": {
+     "name": "MAX_FRAGMENT_UNIFORM_BLOCKS",
+     "value": 14
+    },
+    "35374": {
+     "name": "MAX_COMBINED_UNIFORM_BLOCKS",
+     "value": 70
+    },
+    "35375": {
+     "name": "MAX_UNIFORM_BUFFER_BINDINGS",
+     "value": 108
+    },
+    "35376": {
+     "name": "MAX_UNIFORM_BLOCK_SIZE",
+     "value": 65536
+    },
+    "35377": {
+     "name": "MAX_COMBINED_VERTEX_UNIFORM_COMPONENTS",
+     "value": 245728
+    },
+    "35379": {
+     "name": "MAX_COMBINED_FRAGMENT_UNIFORM_COMPONENTS",
+     "value": 245756
+    },
+    "35380": {
+     "name": "UNIFORM_BUFFER_OFFSET_ALIGNMENT",
+     "value": 256
+    },
+    "35657": {
+     "name": "MAX_FRAGMENT_UNIFORM_COMPONENTS",
+     "value": 16380
+    },
+    "35658": {
+     "name": "MAX_VERTEX_UNIFORM_COMPONENTS",
+     "value": 16352
+    },
+    "35659": {
+     "name": "MAX_VARYING_COMPONENTS",
+     "value": 124
+    },
+    "35660": {
+     "name": "MAX_VERTEX_TEXTURE_IMAGE_UNITS",
+     "value": 32
+    },
+    "35661": {
+     "name": "MAX_COMBINED_TEXTURE_IMAGE_UNITS",
+     "value": 160
+    },
+    "35723": {
+     "name": "FRAGMENT_SHADER_DERIVATIVE_HINT",
+     "value": 4352
+    },
+    "35724": {
+     "name": "SHADING_LANGUAGE_VERSION",
+     "value": "WebGL GLSL ES 3.00"
+    },
+    "35738": {
+     "name": "IMPLEMENTATION_COLOR_READ_TYPE",
+     "value": 5121
+    },
+    "35739": {
+     "name": "IMPLEMENTATION_COLOR_READ_FORMAT",
+     "value": 6408
+    },
+    "35968": {
+     "name": "MAX_TRANSFORM_FEEDBACK_SEPARATE_COMPONENTS",
+     "value": 128
+    },
+    "35977": {
+     "name": "RASTERIZER_DISCARD",
+     "value": false
+    },
+    "35978": {
+     "name": "MAX_TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS",
+     "value": 128
+    },
+    "35979": {
+     "name": "MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS",
+     "value": 4
+    },
+    "36003": {
+     "name": "STENCIL_BACK_REF",
+     "value": 0
+    },
+    "36004": {
+     "name": "STENCIL_BACK_VALUE_MASK",
+     "value": 255
+    },
+    "36005": {
+     "name": "STENCIL_BACK_WRITEMASK",
+     "value": 255
+    },
+    "36063": {
+     "name": "MAX_COLOR_ATTACHMENTS",
+     "value": 8
+    },
+    "36183": {
+     "name": "MAX_SAMPLES",
+     "value": 8
+    },
+    "36203": {
+     "name": "MAX_ELEMENT_INDEX",
+     "value": 4294967295
+    },
+    "36347": {
+     "name": "MAX_VERTEX_UNIFORM_VECTORS",
+     "value": 4088
+    },
+    "36348": {
+     "name": "MAX_VARYING_VECTORS",
+     "value": 32
+    },
+    "36349": {
+     "name": "MAX_FRAGMENT_UNIFORM_VECTORS",
+     "value": 4095
+    },
+    "36379": {
+     "name": "POLYGON_OFFSET_CLAMP_EXT",
+     "value": 0
+    },
+    "36387": {
+     "name": "TRANSFORM_FEEDBACK_PAUSED",
+     "value": false
+    },
+    "36388": {
+     "name": "TRANSFORM_FEEDBACK_ACTIVE",
+     "value": false
+    },
+    "37137": {
+     "name": "MAX_SERVER_WAIT_TIMEOUT",
+     "value": 9223372034707292000
+    },
+    "37154": {
+     "name": "MAX_VERTEX_OUTPUT_COMPONENTS",
+     "value": 128
+    },
+    "37157": {
+     "name": "MAX_FRAGMENT_INPUT_COMPONENTS",
+     "value": 128
+    },
+    "37440": {
+     "name": "UNPACK_FLIP_Y_WEBGL",
+     "value": false
+    },
+    "37441": {
+     "name": "UNPACK_PREMULTIPLY_ALPHA_WEBGL",
+     "value": false
+    },
+    "37443": {
+     "name": "UNPACK_COLORSPACE_CONVERSION_WEBGL",
+     "value": 37444
+    },
+    "37445": {
+     "name": "UNMASKED_VENDOR_WEBGL",
+     "value": "Microsoft Corporation"
+    },
+    "37446": {
+     "name": "UNMASKED_RENDERER_WEBGL",
+     "value": "D3D12 (NVIDIA GeForce RTX 3080 Ti)"
+    },
+    "37447": {
+     "name": "MAX_CLIENT_WAIT_TIMEOUT_WEBGL",
+     "value": 1000000000
+    }
+   },
+   "precision": {
+    "35633,36336": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35633,36337": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35633,36338": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35633,36339": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35633,36340": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35633,36341": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35632,36336": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35632,36337": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35632,36338": {
+     "rangeMin": 127,
+     "rangeMax": 127,
+     "precision": 23
+    },
+    "35632,36339": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35632,36340": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    },
+    "35632,36341": {
+     "rangeMin": 24,
+     "rangeMax": 24,
+     "precision": 0
+    }
+   }
+  }
+ },
+ "ms": {
+  "glx": 1212,
+  "webgl": 9666
+ }
+}
