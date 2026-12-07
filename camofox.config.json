@@ -8,6 +8,7 @@
     "youtube": { "enabled": true },
     "persistence": { "enabled": true },
     "persistence-interval": { "enabled": true, "intervalMs": 300000 },
-    "vnc": { "enabled": false, "resolution": "1920x1080" }
+    "vnc": { "enabled": false, "resolution": "1920x1080" },
+    "network-capture": { "enabled": false }
   }
 }
