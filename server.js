@@ -9420,6 +9420,8 @@ const pluginCtx = {
   events: pluginEvents,
   auth: authMiddleware,
   ensureBrowser,
+  // Close every session and the browser, then launch a new one (a plugin that finds the browser broken: real-gpu).
+  restartBrowser,
   getSession,
   findTab,
   destroySession,
