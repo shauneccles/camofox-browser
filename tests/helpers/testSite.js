@@ -278,6 +278,20 @@ function createTestApp() {
     `);
   });
 
+  // A button that is never visible and is removed after a second: a click on it
+  // times out, the force click finds nothing, and so does the DOM-click fallback.
+  app.get('/click-vanishing', (req, res) => {
+    res.send(`
+      <!DOCTYPE html>
+      <html><head><title>Vanishing</title></head>
+      <body>
+        <h1>Vanishing button</h1>
+        <button id="vanishing" style="visibility:hidden">Gone soon</button>
+        <script>setTimeout(() => document.getElementById('vanishing').remove(), 1000);</script>
+      </body></html>
+    `);
+  });
+
   app.get('/click-refs', (req, res) => {
     res.send(`
       <!DOCTYPE html>
