@@ -1369,7 +1369,11 @@ async function launchBrowserInstance() {
           excludeAddons: ['UBO'],
         });
       }
-      const options = await buildLaunchOptionsWithGeoipFallback({
+      // Pre-build hook: launchOptions() consumes several inputs (notably
+      // `window`, `screen` and `webgl_config`) while building the fingerprint
+      // config, so plugins that need to pin those must mutate this bag BEFORE
+      // the build. browser:launching below only sees the already-built options.
+      const launchConfig = {
         executable_path: externalCamoufox?.executablePath,
         headless: useVirtualDisplay ? false : !useDesktopWindow,
         os: hostOS,
@@ -1386,7 +1390,10 @@ async function launchBrowserInstance() {
         // 152 shipped this pref off; 158 restores Firefox's default (on),
         // which silently drops those popups.
         firefox_user_prefs: { 'dom.disable_open_during_load': false },
-      }, {
+      };
+      await pluginEvents.emitAsync('browser:launch-options', launchConfig);
+
+      const options = await buildLaunchOptionsWithGeoipFallback(launchConfig, {
         attempt,
         proxyServer: launchProxy?.server || null,
         proxySession: launchProxy?.sessionId || null,
