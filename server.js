@@ -2289,7 +2289,7 @@ function attachPopupHandler(page, userId, sessionKey) {
     currentSession.lastAccess = Date.now();
     refreshActiveTabsGauge();
     log('info', 'popup registered as managed tab', { userId: key, tabId: popupTabId, url: safePageUrl(popupPage) });
-    pluginEvents.emit('tab:created', { userId: key, tabId: popupTabId, page: popupPage, url: safePageUrl(popupPage) });
+    pluginEvents.emit('tab:created', { userId: key, tabId: popupTabId, page: popupPage, url: safePageUrl(popupPage), opener: page });
     // Best-effort, post-registration: nudge an implausibly-small headed popup to
     // a usable size so Google ux_mode=popup OAuth is operable. Fire-and-forget so
     // it never delays tab readiness; failures are swallowed inside the helper.
@@ -8181,6 +8181,9 @@ app.delete('/sessions/:userId', async (req, res) => {
  *               minutes:
  *                 type: number
  *                 description: How long to keep the session alive (above 0, at most 1440; default 120).
+ *               tabId:
+ *                 type: string
+ *                 description: The tab the person works in. The vnc plugin keeps it (and popups it opens) on top, even over the same userId's newer tabs; without it, the userId's newest window. A renewal without tabId keeps the tab named before.
  *     responses:
  *       200:
  *         description: Keep-alive set.
@@ -8196,8 +8199,16 @@ app.delete('/sessions/:userId', async (req, res) => {
  *                 until:
  *                   type: string
  *                   format: date-time
+ *                 tabId:
+ *                   type: string
  *       400:
- *         description: minutes is not a number above 0 and at most 1440.
+ *         description: minutes is not a number above 0 and at most 1440, or tabId is not a string.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: tabId is not an open tab of this userId.
  *         content:
  *           application/json:
  *             schema:
@@ -8208,12 +8219,20 @@ app.put('/sessions/:userId/keepalive', authMiddleware(), (req, res) => {
   if (typeof minutes !== 'number' || !(minutes > 0 && minutes <= 1440)) {
     return res.status(400).json({ error: 'minutes must be a number above 0 and at most 1440' });
   }
+  const tabId = req.body?.tabId;
+  if (tabId !== undefined && (typeof tabId !== 'string' || !tabId)) {
+    return res.status(400).json({ error: 'tabId must be a tab id' });
+  }
   const userId = normalizeUserId(req.params.userId);
+  // The tab may be in a sized session of the same profile ("<userId>~1440x1000@2").
+  if (tabId !== undefined && ![...sessions].some(([key, s]) => (key === userId || key.startsWith(`${userId}~`)) && findTab(s, tabId))) {
+    return res.status(404).json({ error: 'Tab not found' });
+  }
   const until = Date.now() + minutes * 60_000;
   keepAliveUntil.set(userId, until);
-  log('info', 'session kept alive', { userId, until: new Date(until).toISOString() });
-  pluginEvents.emit('session:keepalive', { userId, until });
-  res.json({ ok: true, userId, until: new Date(until).toISOString() });
+  log('info', 'session kept alive', { userId, until: new Date(until).toISOString(), ...(tabId ? { tabId } : {}) });
+  pluginEvents.emit('session:keepalive', { userId, until, ...(tabId ? { tabId } : {}) });
+  res.json({ ok: true, userId, until: new Date(until).toISOString(), ...(tabId ? { tabId } : {}) });
 });
 
 /**

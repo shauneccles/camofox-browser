@@ -363,10 +363,12 @@ describe('camofox_sign_in', () => {
     installFetch([{ match: () => true, respond: (r) => { seen.push(r); return { body: { ok: true, userId: 'u1', until: '2026-12-06T05:00:00.000Z' } }; } }]);
     await runTool('camofox_sign_in', {}, CTX, BASE, cfg());
     await runTool('camofox_sign_in', { minutes: 10 }, CTX, BASE, cfg());
+    await runTool('camofox_sign_in', { tabId: 't9' }, CTX, BASE, cfg());
     await runTool('camofox_sign_in', { done: true }, CTX, BASE, cfg());
     expect(seen.map((r) => [r.method, r.path, r.body ? JSON.parse(r.body) : undefined])).toEqual([
       ['PUT', '/sessions/u1/keepalive', { minutes: 30 }],
       ['PUT', '/sessions/u1/keepalive', { minutes: 10 }],
+      ['PUT', '/sessions/u1/keepalive', { minutes: 30, tabId: 't9' }],
       ['DELETE', '/sessions/u1/keepalive', undefined],
     ]);
     expect(seen.every((r) => r.headers.Authorization === 'Bearer ACCESS-KEY')).toBe(true);
@@ -447,12 +449,14 @@ describe('runTool (end-to-end)', () => {
   test('a tabId with URL delimiters stays inside its path segment for every tab tool', () => {
     const evil = 'x/../../tabs?userId=victim#';
     const args = { tabId: evil, ref: 'e1', text: 'a', expression: '1', url: 'https://example.com/', key: 'Enter', width: 800, height: 600, schema: {}, script: '1', value: 'v', paths: ['/tmp/f'], tableId: 'table-1', fromX: 0, fromY: 0, toX: 1, toY: 1, deltaY: 1, origins: [] };
-    const tabTools = TOOL_DEFS.filter((t) => t.inputSchema.properties.tabId && t.name !== 'camofox_create_tab');
+    // camofox_sign_in sends its tabId in the body, and the server checks it is a tab of the profile in the path.
+    const tabTools = TOOL_DEFS.filter((t) => t.inputSchema.properties.tabId && !['camofox_create_tab', 'camofox_sign_in'].includes(t.name));
     expect(tabTools.length).toBeGreaterThan(20);
     for (const t of tabTools) {
       const { path } = buildRequest(t.name, args, CTX);
       expect([t.name, path.startsWith(`/tabs/${encodeURIComponent(evil)}`)]).toEqual([t.name, true]);
     }
+    expect(buildRequest('camofox_sign_in', args, CTX)).toMatchObject({ path: '/sessions/u1/keepalive', body: { tabId: evil } });
   });
 
   test('a camofox_ax call with a forged tabId cannot reach another profile', async () => {

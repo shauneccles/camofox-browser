@@ -285,10 +285,11 @@ export const TOOL_DEFS = [
   {
     name: 'camofox_sign_in',
     description:
-      'Hand a Camoufox window to a person, for a sign-in, a CAPTCHA or an approval only they can do. Keeps the profile\'s tabs alive and raises its newest window on the shared display until the minutes run out or done is sent; open the tab on the sign-in page with camofox_create_tab first. When the operator set CAMOFOX_VIEWER_URL, the reply carries viewer: the address where the person sees and drives the window (noVNC). Send done: true once they have finished, then carry on in the same tab.',
+      'Hand a Camoufox window to a person, for a sign-in, a CAPTCHA or an approval only they can do. Keeps the profile\'s tabs alive and keeps the tab you name (and popups it opens) on top of the shared display, even over other agents\' tabs in the same profile, until the minutes run out or done is sent; open the tab on the sign-in page with camofox_create_tab first and pass its tabId. Without tabId, the profile\'s newest window is kept on top. When the operator set CAMOFOX_VIEWER_URL, the reply carries viewer: the address where the person sees and drives the window (noVNC). Send done: true once they have finished, then carry on in the same tab.',
     inputSchema: {
       type: 'object',
       properties: {
+        tabId: { type: 'string', description: 'The tab the person works in (from camofox_create_tab). Recommended: without it, any newer tab of the profile covers the sign-in.' },
         minutes: { type: 'number', description: 'How long the person has (above 0, at most 1440; default 30).' },
         done: { type: 'boolean', description: 'End the sign-in: the profile goes back to the usual idle limits.' },
       },
@@ -725,7 +726,10 @@ export function buildRequest(name, args, ctx) {
             path: `/sessions/${encodeURIComponent(userId)}/keepalive`,
             auth: 'accessKey',
             responseKind: 'json',
-            body: { minutes: args.minutes != null && args.minutes !== '' ? Number(args.minutes) : 30 },
+            body: {
+              minutes: args.minutes != null && args.minutes !== '' ? Number(args.minutes) : 30,
+              ...(args.tabId != null && args.tabId !== '' ? { tabId: String(args.tabId) } : {}),
+            },
           };
     case 'camofox_ax':
       return {

@@ -465,6 +465,58 @@ describe('vnc plugin', () => {
       expect(order).toEqual(['signin']);
       expect(ctx.log).toHaveBeenCalledWith('warn', 'sign-in window raise failed', expect.objectContaining({ userId: 'broken', error: 'page closed' }));
     });
+
+    describe('a sign-in that names its tab', () => {
+      let held, other;
+      beforeEach(async () => {
+        held = page('held');
+        other = page('same-profile-agent');
+        await events.emitAsync('tab:created', { userId: 'prod', tabId: 'held', page: held });
+      });
+
+      test('another agent\'s newer tab in the same profile is followed by the named tab', async () => {
+        await events.emitAsync('session:keepalive', { userId: 'prod', until: later(), tabId: 'held' });
+        await events.emitAsync('tab:created', { userId: 'prod', tabId: 'other', page: other });
+        await events.emitAsync('tab:created', { userId: 'agent', tabId: 't1', page: agent });
+        expect(order).toEqual(['held', 'held', 'held']);
+        expect(other.bringToFront).not.toHaveBeenCalled();
+      });
+
+      test('a popup the named tab opens stays on top, and the named tab is raised again once it closes', async () => {
+        const popup = page('oauth-popup');
+        await events.emitAsync('session:keepalive', { userId: 'prod', until: later(), tabId: 'held' });
+        await events.emitAsync('tab:created', { userId: 'prod', tabId: 'p1', page: popup, opener: held });
+        expect(order).toEqual(['held']);
+        await events.emitAsync('tab:created', { userId: 'prod', tabId: 'other', page: other });
+        expect(order).toEqual(['held', 'oauth-popup']);
+        popup.isClosed = () => true;
+        await events.emitAsync('tab:created', { userId: 'agent', tabId: 't1', page: agent });
+        expect(order).toEqual(['held', 'oauth-popup', 'held']);
+      });
+
+      test('a popup from another tab of the profile is not part of the sign-in', async () => {
+        await events.emitAsync('tab:created', { userId: 'prod', tabId: 'other', page: other });
+        await events.emitAsync('session:keepalive', { userId: 'prod', until: later(), tabId: 'held' });
+        await events.emitAsync('tab:created', { userId: 'prod', tabId: 'p2', page: page('stray-popup'), opener: other });
+        expect(order).toEqual(['held', 'held']);
+      });
+
+      test('a renewal that names no tab keeps the named one', async () => {
+        await events.emitAsync('session:keepalive', { userId: 'prod', until: later(), tabId: 'held' });
+        await events.emitAsync('tab:created', { userId: 'prod', tabId: 'other', page: other });
+        await events.emitAsync('session:keepalive', { userId: 'prod', until: later() });
+        expect(order).toEqual(['held', 'held', 'held']);
+      });
+
+      test('once the named tab closes, the profile\'s newest window is raised', async () => {
+        await events.emitAsync('tab:created', { userId: 'prod', tabId: 'other', page: other });
+        await events.emitAsync('session:keepalive', { userId: 'prod', until: later(), tabId: 'held' });
+        held.isClosed = () => true;
+        order.length = 0;
+        await events.emitAsync('tab:created', { userId: 'agent', tabId: 't1', page: agent });
+        expect(order).toEqual(['same-profile-agent']);
+      });
+    });
   });
 
   test('pins browser window and screen to display resolution on browser:launch-options', async () => {

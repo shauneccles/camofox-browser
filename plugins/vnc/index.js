@@ -46,7 +46,10 @@
  *   While a userId has a keep-alive from PUT /sessions/:userId/keepalive (a
  *   sign-in in progress), its newest window is raised when the keep-alive
  *   starts and again after any other userId opens a window; with several, the
- *   latest keep-alive ends on top. The keep-alive's end (DELETE, or its
+ *   latest keep-alive ends on top. A keep-alive that names a tabId holds that
+ *   tab instead, and popups it opens: it is raised after any other window
+ *   opens, the same userId's other tabs included (another agent on the same
+ *   profile), and once those pages close the userId's newest window is. The keep-alive's end (DELETE, or its
  *   deadline) releases it. Standing keep-alives (CAMOFOX_KEEPALIVE_USERS) are
  *   not sign-ins and are not raised.
  *
@@ -261,14 +264,23 @@ export async function register(app, ctx, pluginConfig = {}) {
   // --- Sign-in windows stay on top (see the header) ---
   // A sized session ("<userId>~1440x1000@2") is the same profile as its base userId, in a context of its own.
   const profileOf = (userId) => String(userId).split('~')[0];
-  const signIns = new Map(); // profile -> keep-alive deadline (ms), in keep-alive order
+  // profile -> { until: keep-alive deadline (ms), held: the named tab's page and the popups it opened, in opening order },
+  // in keep-alive order. held is empty for a sign-in that named no tab.
+  const signIns = new Map();
   const windows = new Map(); // profile -> [{ tabId, page }] in opening order, across all of its contexts
   const pruneExpired = (now) => {
-    for (const [profile, until] of signIns) if (until <= now) signIns.delete(profile);
+    for (const [profile, s] of signIns) if (s.until <= now) signIns.delete(profile);
   };
-  // The profile's newest open window, by opening order across its contexts; a closed one gives way to the one before
-  // it. Pages the plugin never saw open (none since the server started) fall back to the newest page in its contexts.
+  const newestOpen = (pages) => {
+    while (pages.length && pages.at(-1).isClosed?.()) pages.pop();
+    return pages.at(-1);
+  };
+  // The sign-in's window: the newest open page of the tab it named and that tab's popups (an OAuth window, say), else the
+  // profile's newest open window, by opening order across its contexts; a closed one gives way to the one before it. Pages
+  // the plugin never saw open (none since the server started) fall back to the newest page in its contexts.
   const windowOf = (profile) => {
+    const held = newestOpen(signIns.get(profile)?.held || []);
+    if (held) return held;
     const opened = windows.get(profile) || [];
     while (opened.length && opened.at(-1).page.isClosed?.()) opened.pop();
     if (opened.length) return opened.at(-1).page;
@@ -291,15 +303,18 @@ export async function register(app, ctx, pluginConfig = {}) {
       }
     }
   };
-  events.on('session:keepalive', ({ userId, until }) => {
+  events.on('session:keepalive', ({ userId, until, tabId }) => {
+    const before = signIns.get(userId);
     signIns.delete(userId);
-    signIns.set(userId, until);
+    // A renewal that names no tab keeps the tab named before.
+    const page = tabId ? (windows.get(profileOf(userId)) || []).find((w) => w.tabId === tabId)?.page : undefined;
+    signIns.set(userId, { until, held: page ? [page] : tabId ? [] : before?.held || [] });
     return raiseSignIns('keepalive');
   });
   events.on('session:keepalive:ended', ({ userId }) => {
     signIns.delete(userId);
   });
-  events.on('tab:created', ({ userId, tabId, page }) => {
+  events.on('tab:created', ({ userId, tabId, page, opener }) => {
     const profile = profileOf(userId);
     if (page) {
       const opened = windows.get(profile) || [];
@@ -308,7 +323,15 @@ export async function register(app, ctx, pluginConfig = {}) {
     }
     // A deadline that passed emits nothing, so an expired sign-in is dropped here before it can count as active.
     pruneExpired(Date.now());
-    if (signIns.size === 0 || signIns.has(profile)) return undefined;
+    if (signIns.size === 0) return undefined;
+    // A popup of a sign-in's tab is part of the sign-in: it opened on top and stays there.
+    const own = signIns.get(profile);
+    if (own && opener && page && own.held.includes(opener)) {
+      own.held.push(page);
+      return undefined;
+    }
+    // With no tab named, the profile's own new window (a popup, a second tab) is the sign-in's: left on top.
+    if (own && own.held.length === 0) return undefined;
     return raiseSignIns('tab_created');
   });
   events.on('tab:destroyed', ({ userId, tabId }) => {

@@ -188,7 +188,7 @@ You should see 12 tools: `camofox_create_tab`, `camofox_snapshot`, `camofox_clic
 | `camofox_list_tabs` | List open tabs in this session |
 | `camofox_close_tab` | Close a tab |
 | `camofox_import_cookies` | Import a Netscape cookie file (needs `CAMOFOX_API_KEY`) |
-| `camofox_sign_in` | Hand a window to a person (sign-in, CAPTCHA): keeps the profile's tabs alive and its newest window on top for `minutes` (default 30), and replies with `viewer`, the noVNC address, when `CAMOFOX_VIEWER_URL` is set; `done: true` ends it |
+| `camofox_sign_in` | Hand a window to a person (sign-in, CAPTCHA): keeps the profile's tabs alive and the `tabId` it names (with that tab's popups) on top for `minutes` (default 30), even over newer tabs of the same profile; without `tabId`, the profile's newest window, and replies with `viewer`, the noVNC address, when `CAMOFOX_VIEWER_URL` is set; `done: true` ends it |
 
 ## Workflow
 

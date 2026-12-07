@@ -3988,6 +3988,10 @@
                   "minutes": {
                     "type": "number",
                     "description": "How long to keep the session alive (above 0, at most 1440; default 120)."
+                  },
+                  "tabId": {
+                    "type": "string",
+                    "description": "The tab the person works in. The vnc plugin keeps it (and popups it opens) on top, even over the same userId's newer tabs; without it, the userId's newest window. A renewal without tabId keeps the tab named before."
                   }
                 }
               }
@@ -4011,6 +4015,9 @@
                     "until": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "tabId": {
+                      "type": "string"
                     }
                   }
                 }
@@ -4018,7 +4025,17 @@
             }
           },
           "400": {
-            "description": "minutes is not a number above 0 and at most 1440.",
+            "description": "minutes is not a number above 0 and at most 1440, or tabId is not a string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "tabId is not an open tab of this userId.",
             "content": {
               "application/json": {
                 "schema": {
