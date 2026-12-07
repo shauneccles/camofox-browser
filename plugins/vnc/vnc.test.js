@@ -59,7 +59,7 @@ class MockVirtualDisplay {
   }
 }
 
-const { register } = await import('./index.js');
+const { register, languageConfig } = await import('./index.js');
 
 describe('vnc plugin', () => {
   let events, ctx, mockApp, routes;
@@ -336,6 +336,56 @@ describe('vnc plugin', () => {
     await handler(req, res);
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({ error: 'page closed' });
+  });
+
+  test('pins browser window and screen to display resolution on browser:launch-options', async () => {
+    await register(mockApp, ctx, { enabled: true, resolution: '1920x1080' });
+
+    const launchConfig = { virtual_display: ':99' };
+    await events.emitAsync('browser:launch-options', launchConfig);
+    expect(launchConfig.window).toEqual([1920, 1036]);
+    expect(launchConfig.config).toMatchObject({
+      'screen.availWidth': 1920, 'screen.availHeight': 1036, 'screen.availTop': 0, 'window.screenX': 0, 'window.screenY': 0,
+    });
+    expect(launchConfig.firefox_user_prefs).toEqual({ 'media.autoplay.default': 5 });
+    // Screen must be constrained to the same rectangle: an unpinned screen
+    // can be SMALLER than the pinned window, which reads as impossible
+    // geometry from inside the page (window > screen, negative offsets).
+    expect(launchConfig.screen).toEqual({ minWidth: 1920, maxWidth: 1920, minHeight: 1080, maxHeight: 1080 });
+  });
+
+  test('pins navigator languages to the process locale, unless the launch has a locale', async () => {
+    const saved = { LC_ALL: process.env.LC_ALL, LANG: process.env.LANG };
+    process.env.LC_ALL = 'en_AU.UTF-8';
+    try {
+      await register(mockApp, ctx, { enabled: true, resolution: '1920x1080' });
+      const launchConfig = { virtual_display: ':99' };
+      await events.emitAsync('browser:launch-options', launchConfig);
+      expect(launchConfig.config).toMatchObject({
+        'navigator.language': 'en-AU', 'locale:all': 'en-AU, en',
+        'headers.Accept-Language': 'en-AU,en;q=0.5',
+      });
+      const withLocale = { virtual_display: ':99', locale: 'fr-FR' };
+      await events.emitAsync('browser:launch-options', withLocale);
+      expect(withLocale.config['navigator.language']).toBeUndefined();
+    } finally {
+      for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+
+  test('languageConfig reads POSIX locales and ignores C', () => {
+    expect(languageConfig('de_DE.UTF-8@euro')['headers.Accept-Language']).toBe('de-DE,de;q=0.5');
+    expect(languageConfig('en')).toMatchObject({ 'locale:all': 'en', 'headers.Accept-Language': 'en' });
+    expect(languageConfig('C.UTF-8')).toBeNull();
+    expect(languageConfig(undefined)).toBeNull();
+  });
+
+  test('does not pin window when launch has no virtual display', async () => {
+    await register(mockApp, ctx, { enabled: true, resolution: '1920x1080' });
+
+    const launchConfig = { virtual_display: undefined };
+    await events.emitAsync('browser:launch-options', launchConfig);
+    expect(launchConfig.window).toBeUndefined();
   });
 
   test('watcher is killed on server:shutdown', async () => {

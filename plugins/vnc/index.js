@@ -49,6 +49,26 @@ import { resolveVncConfig, startWatcher } from './vnc-launcher.js';
 import { requireAuth } from '../../lib/auth.js';
 import { removeXvfbDisplayFiles } from '../../lib/tmp-cleanup.js';
 
+// A desktop keeps a panel, so a maximised window is shorter than the screen and screen.avail* is short of screen.*.
+// A window filling the whole screen with avail == screen reads as headless (CreepJS noTaskbar, hasVvpScreenRes).
+const PANEL_HEIGHT = 44;
+
+// Camoufox takes navigator.language and Accept-Language from its own fingerprint (en-US) while Intl follows the
+// process locale, so with LANG=en_AU.UTF-8 a page saw en-US beside en-AU. This is the process locale for both,
+// with stock Firefox's Accept-Language for that list.
+export function languageConfig(posixLocale) {
+  const tag = String(posixLocale || '').split(/[.@]/)[0].replace('_', '-');
+  if (!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(tag)) return null;
+  const langs = tag.includes('-') ? [tag, tag.split('-')[0]] : [tag];
+  return {
+    'navigator.language': tag,
+    // navigator.languages follows it (Camoufox 156 dropped its own navigator.languages key); without it Camoufox
+    // cuts the list to the first entry.
+    'locale:all': langs.join(', '),
+    'headers.Accept-Language': langs.length === 2 ? `${langs[0]},${langs[1]};q=0.5` : tag,
+  };
+}
+
 export async function register(app, ctx, pluginConfig = {}) {
   const { events, config, log, sessions, VirtualDisplay, safeError } = ctx;
   const settings = ctx.plugin?.settings || pluginConfig;
@@ -90,6 +110,56 @@ export async function register(app, ctx, pluginConfig = {}) {
 
   ctx.plugin.registerVirtualDisplayProvider(() => new VncVirtualDisplay());
   log('info', 'vnc plugin: registered Xvfb display provider', { resolution });
+
+  // Pin the browser window to the VNC display. Camoufox otherwise generates a
+  // random window size as part of the fingerprint; with no window manager on
+  // Xvfb nothing maximises or repositions it, so the window lands smaller and
+  // offset from the display VNC clients see (observed 1691x923+229+46 on a
+  // 1920x1080 display). launchOptions() consumes `window` while building the
+  // config, so the pin happens on the pre-build browser:launch-options hook.
+  const [pinWidth, pinHeight] = resolution.split('x').map(Number);
+  const language = languageConfig(process.env.LC_ALL || process.env.LANG);
+  if (Number.isFinite(pinWidth) && Number.isFinite(pinHeight)) {
+    events.on('browser:launch-options', (launchConfig) => {
+      // Only pin when the launch actually uses a virtual display (the path
+      // this plugin owns); headless fallbacks have no window to pin.
+      if (launchConfig.virtual_display === undefined || launchConfig.virtual_display === null) return;
+      launchConfig.window = [pinWidth, pinHeight];
+      // The window pin alone is not enough: camoufox draws the SCREEN at
+      // random, and a screen smaller than the pinned window yields impossible
+      // geometry a page can read (window larger than screen, negative
+      // screenX/screenY). Constrain the screen to the same rectangle so
+      // window <= screen and offsets stay non-negative.
+      launchConfig.screen = {
+        minWidth: pinWidth,
+        maxWidth: pinWidth,
+        minHeight: pinHeight,
+        maxHeight: pinHeight,
+      };
+      // Leave a bottom panel's height unused (VNC shows it as a black strip); the window stays at 0,0, so click
+      // coordinates are unchanged.
+      launchConfig.window = [pinWidth, pinHeight - PANEL_HEIGHT];
+      launchConfig.config = {
+        ...launchConfig.config,
+        'screen.availWidth': pinWidth,
+        'screen.availHeight': pinHeight - PANEL_HEIGHT,
+        'screen.availLeft': 0,
+        'screen.availTop': 0,
+        'window.screenX': 0,
+        'window.screenY': 0,
+        // A locale from CAMOFOX_LOCALE or a proxy's GeoIP is camoufox's to set.
+        ...(language && !launchConfig.locale && !launchConfig.geoip ? language : {}),
+      };
+      // camoufox.cfg allows all autoplay (0). Blocking it (5) roughly halved the media decoder process on video-heavy
+      // sites (about 350 to 180 MB); stock Firefox blocks only audible autoplay (1).
+      launchConfig.firefox_user_prefs = { ...launchConfig.firefox_user_prefs, 'media.autoplay.default': 5 };
+      // camoufox warns on every launch that sets these by hand.
+      launchConfig.i_know_what_im_doing = true;
+    });
+    log('info', 'vnc plugin: pinning browser window to display', { width: pinWidth, height: pinHeight });
+  } else {
+    log('warn', 'vnc plugin: cannot parse resolution for window pin', { resolution });
+  }
 
   // --- VNC watcher process ---
   log('info', 'vnc plugin enabled', {
