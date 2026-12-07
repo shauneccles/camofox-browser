@@ -2,7 +2,7 @@
   "id": "camofox-browser",
   "name": "Camofox Browser",
   "version": "1.6.0",
-  "newPageTimeoutMs": 10000,
+  "newPageTimeoutMs": 27500,
   "interactive": { "mode": "off" },
   "plugins": {
     "youtube": { "enabled": true },
