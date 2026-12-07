@@ -292,6 +292,30 @@ function createTestApp() {
     `);
   });
 
+  // A form whose submit answers after 5 s, slower than a click's 3 s timeout.
+  // /slow-submit-count says how many times each form id was submitted.
+  const slowSubmits = new Map();
+  app.get('/slow-submit-form', (req, res) => {
+    const id = String(req.query.id || '');
+    res.send(`
+      <!DOCTYPE html>
+      <html><head><title>Slow submit</title></head>
+      <body>
+        <form method="post" action="/slow-submit?id=${encodeURIComponent(id)}">
+          <button id="slowSubmit" type="submit">Submit</button>
+        </form>
+      </body></html>
+    `);
+  });
+  app.post('/slow-submit', (req, res) => {
+    const id = String(req.query.id || '');
+    slowSubmits.set(id, (slowSubmits.get(id) || 0) + 1);
+    setTimeout(() => res.send('<!DOCTYPE html><html><head><title>Submitted</title></head><body><h1>Submitted</h1></body></html>'), 5000);
+  });
+  app.get('/slow-submit-count', (req, res) => {
+    res.json({ count: slowSubmits.get(String(req.query.id || '')) || 0 });
+  });
+
   app.get('/click-refs', (req, res) => {
     res.send(`
       <!DOCTYPE html>

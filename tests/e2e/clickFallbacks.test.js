@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { createClient } from '../helpers/client.js';
 import { getSharedEnv } from './sharedEnv.js';
 
@@ -23,6 +24,21 @@ describe('Click fallbacks', () => {
       expect(elapsed).toBeLessThan(20000);
       const snapshot = await client.getSnapshot(tabId);
       expect(snapshot.url).toContain('/click-vanishing');
+    } finally {
+      await client.cleanup();
+    }
+  }, 60000);
+
+  test('a click whose form submit outlasts the click timeout submits once', async () => {
+    const client = createClient(serverUrl);
+    const id = crypto.randomUUID();
+    try {
+      const { tabId } = await client.createTab(`${testSiteUrl}/slow-submit-form?id=${id}`);
+      await client.click(tabId, { selector: '#slowSubmit' }).catch(() => {});
+      await client.waitForUrl(tabId, '/slow-submit');
+      const { count } = await (await fetch(`${testSiteUrl}/slow-submit-count?id=${id}`)).json();
+
+      expect(count).toBe(1);
     } finally {
       await client.cleanup();
     }
