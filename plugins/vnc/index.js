@@ -59,6 +59,7 @@
 import { resolveVncConfig, startWatcher } from './vnc-launcher.js';
 import { requireAuth } from '../../lib/auth.js';
 import { removeXvfbDisplayFiles } from '../../lib/tmp-cleanup.js';
+import { xvfbServerEnv } from '../../lib/xvfb-env.js';
 
 // A desktop keeps a panel, so a maximised window is shorter than the screen and screen.avail* is short of screen.*.
 // A window filling the whole screen with avail == screen reads as headless (CreepJS noTaskbar, hasVvpScreenRes).
@@ -96,6 +97,10 @@ export async function register(app, ctx, pluginConfig = {}) {
   const { resolution } = vncConfig;
 
   class VncVirtualDisplay extends VirtualDisplay {
+    serverEnv() {
+      return xvfbServerEnv();
+    }
+
     get xvfb_args() {
       const args = super.xvfb_args;
       const idx = args.indexOf('0');

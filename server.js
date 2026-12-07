@@ -66,6 +66,7 @@ import { installViewportTransportShim } from './lib/viewport-transport-shim.js';
 import { createVirtualDisplayRegistry } from './lib/plugin-capabilities.js';
 import { killProcessIds } from './lib/browser-processes.js';
 import { createHealthProbe } from './lib/health-probe.js';
+import { xvfbServerEnv } from './lib/xvfb-env.js';
 import { parseTabViewport, parseScreenshotOptions, captureCapabilities } from './lib/capture-options.js';
 import { evaluateWorldError, sourceForWorld } from './lib/evaluate-world.js';
 import { getUserPersistencePaths } from './lib/persistence.js';
@@ -1104,6 +1105,10 @@ function getTotalTabCount() {
 const DEFAULT_VIRTUAL_DISPLAY_RESOLUTION = '1280x720x24';
 
 class DefaultVirtualDisplay extends VirtualDisplay {
+  serverEnv() {
+    return xvfbServerEnv();
+  }
+
   get xvfb_args() {
     const args = super.xvfb_args;
     const idx = args.indexOf('0');
