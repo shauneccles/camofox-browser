@@ -201,6 +201,13 @@ Every interaction follows the same shape — **snapshot before you act**:
 
 Element refs are unambiguous and preferred over CSS selectors — a selector that matches multiple elements returns `422 strict mode violation`, in which case re-snapshot and click by ref.
 
+## Skills and tasks
+
+The server speaks MCP protocol revision 2026-07-28 and still serves clients on older revisions.
+
+- **Skill:** it serves a `camofox-browser` skill through the [MCP skills extension](https://modelcontextprotocol.io/extensions/skills/overview), covering how to work with the tools (snapshot refs, one tab per task, long evaluates, sessions). A host that supports MCP skills lists it under its own name for this server, as `<server name>:camofox-browser` (for example `camofox:camofox-browser`).
+- **Tasks:** a `camofox_evaluate` with `timeoutMs` over 30000 answers with a task when the client offers the [MCP tasks extension](https://modelcontextprotocol.io/extensions/tasks/overview), so the host can keep working while the script runs. `tasks/get` reads the server job, and the task id names the tab, job, profile, start time and time to live, so a new server process can answer for it. The id's profile must be this server's `CAMOFOX_USER_ID` or listed in `CAMOFOX_MCP_USER_IDS`; with the default random user id, a restarted adapter can't read an earlier task. `tasks/cancel` is refused, because a job ends at its `timeoutMs`. A client without the extension gets the result in the call, as before.
+
 ## Environment variables
 
 | Var | Default | Purpose |

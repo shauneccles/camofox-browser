@@ -900,13 +900,7 @@ export async function fetchSpec(baseUrl, spec, config) {
  * @returns {Promise<{spec: RequestSpec, payload: unknown}>}
  */
 export async function runTool(name, args, ctx, baseUrl, config) {
-  const { userId, sessionKey, ...rest } = args;
-  // A profile is a signed-in identity, so a host reaches only the ones its operator listed.
-  if (userId && userId !== ctx.userId && !(config.allowedUserIds || []).includes(userId)) {
-    throw new Error(`userId "${userId}" is not in CAMOFOX_MCP_USER_IDS`);
-  }
-  ctx = { userId: userId || ctx.userId, sessionKey: sessionKey || ctx.sessionKey };
-  args = rest;
+  ({ args, ctx } = scopeCall(args, ctx, config));
   if (name === 'camofox_evaluate' && args.timeoutMs > 30000) return runEvaluateJob(args, ctx, baseUrl, config);
   const spec =
     name === 'camofox_import_cookies'
@@ -917,30 +911,59 @@ export async function runTool(name, args, ctx, baseUrl, config) {
 }
 
 /**
- * A long evaluate runs as a server job read back in short waits: Node fetch drops a response
- * slower than 300 s. A server without jobs answers the start request synchronously instead.
+ * Take a call's optional userId and sessionKey out of its arguments and into its context.
+ *
+ * @returns {{args: object, ctx: CallContext}}
  */
-async function runEvaluateJob(args, ctx, baseUrl, config) {
+export function scopeCall(args, ctx, config) {
+  const { userId, sessionKey, ...rest } = args;
+  // A profile is a signed-in identity, so a host reaches only the ones its operator listed.
+  if (userId && userId !== ctx.userId && !(config.allowedUserIds || []).includes(userId)) {
+    throw new Error(`userId "${userId}" is not in CAMOFOX_MCP_USER_IDS`);
+  }
+  return { args: rest, ctx: { userId: userId || ctx.userId, sessionKey: sessionKey || ctx.sessionKey } };
+}
+
+/** Start an evaluate as a server job. A server without jobs answers with the result instead. */
+export async function startEvaluateJob(args, ctx, baseUrl, config) {
   const spec = buildRequest('camofox_evaluate', args, ctx);
   spec.body.async = true;
-  const deadline = Date.now() + args.timeoutMs + 60000;
-  let payload = await fetchSpec(baseUrl, spec, config);
-  while (payload?.jobId && payload.state === 'running') {
-    if (Date.now() > deadline) {
-      throw new Error(`504: ${JSON.stringify({ ...payload, code: 'evaluate_timeout', tabKept: true, error: 'job still running past its deadline' })}`);
-    }
-    const params = new URLSearchParams({ userId: ctx.userId, waitMs: '60000' });
-    payload = await fetchSpec(baseUrl, {
-      method: 'GET',
-      path: `/tabs/${args.tabId}/evaluate/${payload.jobId}?${params}`,
-      auth: 'accessKey',
-      responseKind: 'json',
-    }, config);
-  }
+  return { spec, payload: await fetchSpec(baseUrl, spec, config) };
+}
+
+/** Read an evaluate job, waiting up to waitMs on the server for it to finish. */
+export function pollEvaluateJob(tabId, jobId, ctx, baseUrl, config, waitMs) {
+  const params = new URLSearchParams({ userId: ctx.userId, waitMs: String(waitMs) });
+  return fetchSpec(baseUrl, {
+    method: 'GET',
+    path: `/tabs/${encodeURIComponent(tabId)}/evaluate/${encodeURIComponent(jobId)}?${params}`,
+    auth: 'accessKey',
+    responseKind: 'json',
+  }, config);
+}
+
+/** A finished job's result, or the 504 (timeout) or 500 (error) a synchronous evaluate gives. */
+export function settleEvaluateJob(spec, payload) {
   if (payload?.jobId && payload.state !== 'done') {
     throw new Error(`${payload.state === 'timeout' ? 504 : 500}: ${JSON.stringify(payload)}`);
   }
   return { spec, payload };
+}
+
+/**
+ * A long evaluate runs as a server job read back in short waits: Node fetch drops a response
+ * slower than 300 s. A server without jobs answers the start request synchronously instead.
+ */
+async function runEvaluateJob(args, ctx, baseUrl, config) {
+  const deadline = Date.now() + args.timeoutMs + 60000;
+  let { spec, payload } = await startEvaluateJob(args, ctx, baseUrl, config);
+  while (payload?.jobId && payload.state === 'running') {
+    if (Date.now() > deadline) {
+      throw new Error(`504: ${JSON.stringify({ ...payload, code: 'evaluate_timeout', tabKept: true, error: 'job still running past its deadline' })}`);
+    }
+    payload = await pollEvaluateJob(args.tabId, payload.jobId, ctx, baseUrl, config, 60000);
+  }
+  return settleEvaluateJob(spec, payload);
 }
 
 /**

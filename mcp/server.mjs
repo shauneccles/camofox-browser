@@ -19,25 +19,8 @@
 //     the cookie-import route only.
 
 import { randomUUID } from "node:crypto";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
 
 import { loadMcpConfig } from "./lib/config.mjs";
-import {
-  TOOL_DEFS,
-  runTool,
-  adaptResponse,
-} from "./lib/tool-contracts.mjs";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// Version from this package's own package.json (single source — no hardcoded
-// duplicate). mcp/ is an independently installable package (@askjo/camofox-browser-mcp)
-// with its own manifest, so this reads locally rather than the parent repo's.
-const VERSION = JSON.parse(
-  readFileSync(join(__dirname, "package.json"), "utf8")
-).version;
 
 // Server config (apiKey / accessKey / cookiesDir / port). The standalone
 // package reads only its own environment settings; CAMOFOX_BASE_URL overrides
@@ -53,66 +36,26 @@ const SESSION_KEY = process.env.CAMOFOX_SESSION_KEY || "default";
 
 // The standalone package declares the SDK directly. Surface a clear,
 // actionable error if an incomplete installation is missing it.
-let Server, StdioServerTransport, CallToolRequestSchema, ListToolsRequestSchema;
+let createServer, serveStdio, VERSION;
 try {
-  const serverMod = await import("@modelcontextprotocol/sdk/server/index.js");
-  Server = serverMod.Server;
-  const stdioMod = await import("@modelcontextprotocol/sdk/server/stdio.js");
-  StdioServerTransport = stdioMod.StdioServerTransport;
-  const typesMod = await import("@modelcontextprotocol/sdk/types.js");
-  CallToolRequestSchema = typesMod.CallToolRequestSchema;
-  ListToolsRequestSchema = typesMod.ListToolsRequestSchema;
-} catch {
+  ({ createServer, serveStdio, VERSION } = await import("./lib/server.mjs"));
+} catch (err) {
+  if (err?.code !== "ERR_MODULE_NOT_FOUND" || !String(err.message).includes("@modelcontextprotocol/server")) throw err;
   console.error(
-    "[camofox-browser-mcp] @modelcontextprotocol/sdk is not installed.\n" +
+    "[camofox-browser-mcp] @modelcontextprotocol/server is not installed.\n" +
       "Install the adapter dependencies with: npm install\n" +
       "from the @askjo/camofox-browser-mcp package directory."
   );
   process.exit(1);
 }
 
-const server = new Server(
-  { name: "camofox-browser", version: VERSION },
-  { capabilities: { tools: {} } }
+serveStdio(() =>
+  createServer({
+    baseUrl: BASE_URL,
+    config: CONFIG,
+    ctx: { userId: USER_ID, sessionKey: SESSION_KEY },
+  })
 );
-
-server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: TOOL_DEFS.map((t) => ({
-    name: t.name,
-    description: t.description,
-    inputSchema: t.inputSchema,
-  })),
-}));
-
-server.setRequestHandler(CallToolRequestSchema, async (req) => {
-  const { name, arguments: args } = req.params;
-  const def = TOOL_DEFS.find((t) => t.name === name);
-  if (!def) {
-    return {
-      isError: true,
-      content: [{ type: "text", text: `Unknown tool: ${name}` }],
-    };
-  }
-  try {
-    const { spec, payload } = await runTool(
-      name,
-      args || {},
-      { userId: USER_ID, sessionKey: SESSION_KEY },
-      BASE_URL,
-      CONFIG
-    );
-    const content = adaptResponse(spec, payload);
-    return { content };
-  } catch (err) {
-    return {
-      isError: true,
-      content: [{ type: "text", text: `camofox error: ${err.message}` }],
-    };
-  }
-});
-
-const transport = new StdioServerTransport();
-await server.connect(transport);
 console.error(
   `[camofox-browser-mcp] v${VERSION} connected → ${BASE_URL} (user=${USER_ID})`
 );

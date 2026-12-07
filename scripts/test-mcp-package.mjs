@@ -5,7 +5,7 @@
 // that accidentally reach outside the published package.
 
 import { execFile as execFileCallback } from 'node:child_process';
-import { access, mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { access, mkdtemp, mkdir, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,17 @@ let tarball;
 
 try {
   const { stdout } = await execFile(npm.file, [...npm.args, 'pack', '--json'], { cwd: MCP_DIR });
-  const [{ filename }] = Object.values(JSON.parse(stdout));
+  const [{ filename, files }] = Object.values(JSON.parse(stdout));
+  const skillFiles = (await readdir(join(MCP_DIR, 'skills'), { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(MCP_DIR.length + 1).split('\\').join('/'));
+  if (!skillFiles.includes('skills/camofox-browser/SKILL.md')) {
+    throw new Error('mcp/skills/camofox-browser/SKILL.md is missing');
+  }
+  const missingFromMcp = skillFiles.filter((path) => !files.some((f) => f.path === path));
+  if (missingFromMcp.length) {
+    throw new Error(`MCP package is missing skill files served by its skills catalog: ${missingFromMcp.join(', ')}`);
+  }
   tarball = join(MCP_DIR, filename);
 
   const installDir = join(testDir, 'install');
@@ -53,6 +63,10 @@ try {
   const [rootPack] = Object.values(JSON.parse(rootPackOutput));
   if (!rootPack.files.some(({ path }) => path === 'mcp/package.json')) {
     throw new Error('root package is missing mcp/package.json required by its MCP bin');
+  }
+  const missingFromRoot = skillFiles.filter((path) => !rootPack.files.some((f) => f.path === `mcp/${path}`));
+  if (missingFromRoot.length) {
+    throw new Error(`root package is missing skill files served by its MCP bin: ${missingFromRoot.map((p) => `mcp/${p}`).join(', ')}`);
   }
   console.log('root package includes the MCP server manifest');
 } finally {

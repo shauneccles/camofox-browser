@@ -26,6 +26,8 @@ import {
   runTool,
   adaptResponse,
   authHeaders,
+  startEvaluateJob,
+  pollEvaluateJob,
 } from '../../lib/mcp-tool-contracts.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -390,6 +392,31 @@ describe('runTool (end-to-end)', () => {
     } finally {
       Date.now = realNow;
     }
+  });
+
+  test('startEvaluateJob posts async: true and returns the 202 body', async () => {
+    const seen = [];
+    installFetch([
+      { match: (r) => r.method === 'POST' && r.path === '/tabs/t1/evaluate', respond: (r) => { seen.push(JSON.parse(r.body)); return { status: 202, body: { jobId: 'j1', state: 'running' } }; } },
+    ]);
+    const { payload } = await startEvaluateJob({ tabId: 't1', expression: 'x', timeoutMs: 600000 }, CTX, BASE, cfg());
+    expect(seen).toEqual([{ userId: 'u1', expression: 'x', timeoutMs: 600000, async: true }]);
+    expect(payload).toEqual({ jobId: 'j1', state: 'running' });
+  });
+
+  test('pollEvaluateJob reads GET /tabs/t1/evaluate/j1?userId=u1&waitMs=1000', async () => {
+    installFetch([
+      { match: (r) => r.method === 'GET' && r.path === '/tabs/t1/evaluate/j1?userId=u1&waitMs=1000', respond: () => ({ body: { ok: true, jobId: 'j1', state: 'done', result: 7 } }) },
+    ]);
+    const payload = await pollEvaluateJob('t1', 'j1', CTX, BASE, cfg(), 1000);
+    expect(payload.result).toBe(7);
+  });
+
+  test('pollEvaluateJob encodes the tab and job ids into the path', async () => {
+    const paths = [];
+    installFetch([{ match: (r) => r.method === 'GET', respond: (r) => { paths.push(r.path); return { body: { jobId: 'j', state: 'running' } }; } }]);
+    await pollEvaluateJob('t1?userId=victim#', 'j/1', CTX, BASE, cfg(), 1000);
+    expect(paths).toEqual(['/tabs/t1%3FuserId%3Dvictim%23/evaluate/j%2F1?userId=u1&waitMs=1000']);
   });
 
   test('a server without jobs answers the start request directly', async () => {
