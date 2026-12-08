@@ -74,6 +74,7 @@ import { parseTabViewport, parseScreenshotOptions, captureCapabilities } from '.
 import { evaluateWorldError, sourceForWorld } from './lib/evaluate-world.js';
 import { getUserPersistencePaths } from './lib/persistence.js';
 import { egressForSession } from './lib/profile-egress.js';
+import { permissionsForSession, grantProfilePermissions } from './lib/profile-permissions.js';
 import { checkEgressBinding } from './lib/egress-binding.js';
 import { probeEgress, verifyWebRtcGuard } from './lib/egress-probe.js';
 import { snapshotOwnedBrowserProcesses, survivingOwnedBrowserProcesses, completedBrowserProfilePaths } from './lib/process-ownership.js';
@@ -946,6 +947,13 @@ if (CONFIG.profileEgress) {
   });
 }
 
+// Per-profile permissions (lib/profile-permissions.js), checked when the config loaded.
+if (CONFIG.profilePermissions) {
+  log('info', 'profile permissions configured', {
+    profiles: Object.fromEntries([...CONFIG.profilePermissions.profiles].map(([userId, grants]) => [userId, grants.map((g) => `${g.origin} ${g.permissions.join(',')}`)])),
+  });
+}
+
 // A mapped profile's session is refused (never sent from this host) while its egress is unreachable or refuses the
 // login, while its storage was made through another egress or none, or in a browser that would gather WebRTC
 // candidates around the proxy (getSession). The egress goes on the context last, so no plugin can take it off.
@@ -1746,6 +1754,17 @@ async function getSession(userId, { trace = false, firstUrl } = {}) {
       // A saved origin an extension will not let Playwright restore is dropped rather than failing every tab. Only
       // firstUrl's origin is restored before the context is returned; the others follow in the background.
       const context = await newContextRestoringStorage(b, contextOptions, { userId: key, log, firstUrl });
+      // The profile's grants go on before the context is handed out; a session that cannot have them is not made.
+      const grants = permissionsForSession(CONFIG.profilePermissions, key, { derived: !!derivedOptions });
+      if (grants.length) {
+        try {
+          await grantProfilePermissions(context, grants);
+        } catch (err) {
+          await context.close().catch(() => {});
+          throw Object.assign(new Error(`profile "${key}": its permissions could not be granted (${err.message})`), { statusCode: 500, code: 'permissions_not_granted' });
+        }
+        log('info', 'session permissions', { userId: key, grants: grants.map((g) => `${g.origin} ${g.permissions.join(',')}`) });
+      }
 
       let tracePath = null;
       if (trace) {
