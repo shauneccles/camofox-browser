@@ -94,3 +94,28 @@ describe('health probe context reuse', () => {
     expect(state.closedContexts).toBe(1);
   });
 });
+
+describe('page-open probe', () => {
+  test('opens a page of its own in the reused context and closes it', async () => {
+    const { state, newContext } = makeMocks();
+    const probe = createHealthProbe({ newContext });
+    await probe.probe();
+    await probe.probeNewPage({ timeoutMs: 1000 });
+    expect(state.contextsCreated).toBe(1);
+    expect(state.pagesCreated).toBe(2);
+    expect(state.closedPages).toBe(1); // the probe's own long-lived page stays
+  });
+
+  test('fails when no page opens in time, and closes the page if it opens later', async () => {
+    let release;
+    const late = { close: jest.fn(async () => {}), isClosed: () => false, goto: jest.fn(async () => {}) };
+    const context = { newPage: jest.fn()
+      .mockResolvedValueOnce({ goto: jest.fn(async () => {}), isClosed: () => false, close: jest.fn(async () => {}) })
+      .mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(late); })), close: jest.fn(async () => {}) };
+    const probe = createHealthProbe({ newContext: async () => context });
+    await expect(probe.probeNewPage({ timeoutMs: 30 })).rejects.toThrow('no page opened in 30 ms');
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(late.close).toHaveBeenCalled();
+  });
+});

@@ -143,4 +143,31 @@ describe('createPageWithSessionRecovery', () => {
 
     expect(destroySession).not.toHaveBeenCalled();
   });
+
+  test('tells the caller of each new page that timed out, and of no other failure', async () => {
+    const timeoutError = Object.assign(new Error('new page timed out'), { code: 'timeout' });
+    const onNewPageTimeout = jest.fn();
+    const session = { context: { newPage: jest.fn().mockRejectedValue(timeoutError) } };
+    const replacement = { context: { newPage: jest.fn().mockRejectedValue(timeoutError) } };
+    await expect(createPageWithSessionRecovery(recoveryOptions({
+      session,
+      currentSession: () => session,
+      destroySession: jest.fn(async () => {}),
+      getSession: jest.fn(async () => replacement),
+      isSessionResponsive: async () => false,
+      onNewPageTimeout,
+    }))).rejects.toBe(timeoutError);
+    expect(onNewPageTimeout).toHaveBeenCalledTimes(2); // the first page and its retry
+
+    const other = jest.fn();
+    const broken = { context: { newPage: jest.fn().mockRejectedValue(new Error('boom')) } };
+    await expect(createPageWithSessionRecovery(recoveryOptions({
+      session: broken, currentSession: () => broken, destroySession: jest.fn(), getSession: jest.fn(), onNewPageTimeout: other,
+    }))).rejects.toThrow('boom');
+    const ok = { context: { newPage: jest.fn().mockResolvedValue({ id: 'p' }) } };
+    await createPageWithSessionRecovery(recoveryOptions({
+      session: ok, currentSession: () => ok, destroySession: jest.fn(), getSession: jest.fn(), onNewPageTimeout: other,
+    }));
+    expect(other).not.toHaveBeenCalled();
+  });
 });

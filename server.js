@@ -66,6 +66,7 @@ import { prepareExternalCamoufoxExecutable } from './lib/camoufox-executable.js'
 import { resolveHostOs } from './lib/fingerprint-os.js';
 import { alignLinuxIdentity } from './lib/linux-identity.js';
 import { installViewportTransportShim } from './lib/viewport-transport-shim.js';
+import { watchProtocol } from './lib/protocol-watch.js';
 import { createVirtualDisplayRegistry } from './lib/plugin-capabilities.js';
 import { killProcessIds } from './lib/browser-processes.js';
 import { createHealthProbe } from './lib/health-probe.js';
@@ -646,6 +647,8 @@ let browser = null;
 // deviceScaleFactor features are only safe to advertise & accept while this is
 // true; otherwise Camoufox rejects the protocol calls with a raw error.
 let viewportShimInstalled = false;
+// The launched browser's unanswered Juggler calls (lib/protocol-watch.js), logged when it cannot open a page.
+let protocolWatch = null;
 // True only when the browser was launched HEADED (virtual display / VNC, or a
 // real desktop window). Used to decide whether a window.open() popup that came
 // up with a tiny native window should be nudged to a usable size. Headless
@@ -694,6 +697,10 @@ const PAGE_FORCE_CLOSE_TIMEOUT_MS = 1000;
 const CONTEXT_CLOSE_TIMEOUT_MS = 10000;
 // The longest a session close waits for a storageState() running on its context: the interval checkpoint's own bound.
 const STORAGE_STATE_SETTLE_MS = 30000;
+// How long a restart waits for its sessions to close before it closes the browser under them.
+const RESTART_SESSION_CLOSE_MS = 60000;
+// How long the page-open check gives a page of the health probe's own.
+const PAGE_OPEN_CHECK_TIMEOUT_MS = 15000;
 const NAVIGATE_TIMEOUT_MS = CONFIG.navigateTimeoutMs;
 const BUILDREFS_TIMEOUT_MS = CONFIG.buildrefsTimeoutMs;
 const NATIVE_MEM_RESTART_THRESHOLD_MB = CONFIG.nativeMemRestartThresholdMb;
@@ -1115,7 +1122,10 @@ async function restartBrowser(reason) {
   log('error', 'restarting browser', { reason, totalFailures });
   pluginEvents.emit('browser:restart', { reason });
   try {
-    await closeAllSessions(`browser_restart:${reason}`, { clearDownloads: true, clearLocks: true });
+    // A browser that cannot open a page cannot save a profile either (storageState opens one), so the closes are bounded
+    // and the restart goes on; a profile not saved now keeps its last checkpoint.
+    await withTimeout(closeAllSessions(`browser_restart:${reason}`, { clearDownloads: true, clearLocks: true }), RESTART_SESSION_CLOSE_MS, 'closing sessions for a restart')
+      .catch((err) => { log('warn', 'restart went on with sessions still closing', { reason, error: err.message }); });
     userNavHealth.clear();
     await closeBrowserFully(`browser_restart:${reason}`);
     pluginEvents.emit('browser:closed', { reason });
@@ -1130,6 +1140,27 @@ async function restartBrowser(reason) {
   } finally {
     healthState.isRecovering = false;
   }
+}
+
+// A page that would not open (POST /tabs) is checked on a page of the health probe's own. Juggler opens one page at a
+// time for the whole browser, so when that one will not open either, no profile can open a page: the browser is
+// restarted, after logging the Juggler calls still unanswered, which say what it was stuck on. The periodic probe only
+// navigates a page it already has, which kept working through a 35-minute wedge of every new page (2026-12-09).
+let pageOpenCheck = null;
+function checkBrowserOpensPages(reason) {
+  if (pageOpenCheck || healthState.isRecovering || !browser) return pageOpenCheck;
+  pageOpenCheck = (async () => {
+    try {
+      await healthProbe.probeNewPage({ timeoutMs: PAGE_OPEN_CHECK_TIMEOUT_MS });
+      log('info', 'browser opens pages', { reason });
+    } catch (err) {
+      failuresTotal.labels('page_open_check', 'internal').inc();
+      log('error', 'browser cannot open a page', { reason, error: err.message, waiting: protocolWatch?.waiting({ olderThanMs: 5000 }) ?? null });
+      healthProbe.dispose().catch(() => {});
+      await restartBrowser('page_open_check_failed');
+    }
+  })().finally(() => { pageOpenCheck = null; });
+  return pageOpenCheck;
 }
 
 function getTotalTabCount() {
@@ -1508,6 +1539,7 @@ async function launchBrowserInstance() {
       // isMobile/screenSize fields are stripped before Camoufox 152 sees them.
       // Only when this succeeds do we advertise/accept viewport features.
       viewportShimInstalled = installViewportTransportShim(browser, log);
+      protocolWatch = watchProtocol(browser, log);
       // Record whether this launch is headed. headless was set above to
       // (useVirtualDisplay ? false : !useDesktopWindow), so the browser is
       // headed exactly when a virtual display (Xvfb/VNC) or a desktop window is
@@ -1837,6 +1869,7 @@ async function createPageWithRecoveryForUser(userId, session, { trace = false } 
     currentSession: () => sessions.get(key),
     destroySession,
     getSession,
+    onNewPageTimeout: () => { void checkBrowserOpensPages('new_page_timeout'); },
     log,
   });
 }
@@ -9392,7 +9425,7 @@ setInterval(async () => {
     healthState.lastSuccessfulNav = Date.now();
   } catch (err) {
     failuresTotal.labels('health_probe', 'internal').inc();
-    log('warn', 'health probe failed', { error: err.message, timeSinceSuccessMs: timeSinceSuccess });
+    log('warn', 'health probe failed', { error: err.message, timeSinceSuccessMs: timeSinceSuccess, waiting: protocolWatch?.waiting({ olderThanMs: 5000 }) ?? null });
     await healthProbe.dispose();
     restartBrowser('health probe failed').catch(() => {});
   }
