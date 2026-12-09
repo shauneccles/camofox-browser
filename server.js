@@ -54,6 +54,7 @@ import { selectOption } from './lib/select-option.js';
 import { visibleSelectorCandidate } from './lib/visible-selector.js';
 import { normalizeBrowserKey } from './lib/browser-key.js';
 import { createPageWithSessionRecovery } from './lib/new-page-recovery.js';
+import { guardStorageState, settleStorageState } from './lib/storage-state-guard.js';
 import { resolveUploadPaths } from './lib/upload-paths.js';
 import { runTrustedDrag, trustedDragTimeoutMs, validateTrustedDragRequest } from './lib/trusted-drag.js';
 import { parseWheelParams, resolveViewportCenter } from './lib/interaction-params.js';
@@ -691,6 +692,8 @@ const PAGE_FORCE_CLOSE_TIMEOUT_MS = 1000;
 // awaits any in-flight teardown for a user, so an unbounded close could wedge
 // every future request for that user. 10s comfortably exceeds a healthy close.
 const CONTEXT_CLOSE_TIMEOUT_MS = 10000;
+// The longest a session close waits for a storageState() running on its context: the interval checkpoint's own bound.
+const STORAGE_STATE_SETTLE_MS = 30000;
 const NAVIGATE_TIMEOUT_MS = CONFIG.navigateTimeoutMs;
 const BUILDREFS_TIMEOUT_MS = CONFIG.buildrefsTimeoutMs;
 const NATIVE_MEM_RESTART_THRESHOLD_MB = CONFIG.nativeMemRestartThresholdMb;
@@ -1641,6 +1644,12 @@ async function closeSessionImpl(userId, session, {
     }
   }
 
+  // A storageState() still running (an interval checkpoint, an export) has a hidden page opening in this context; closing
+  // the context under it left the browser unable to open any page (lib/storage-state-guard.js).
+  if (!await settleStorageState(session.context, STORAGE_STATE_SETTLE_MS)) {
+    log('warn', 'context closed with a storageState still running', { userId: key, waitedMs: STORAGE_STATE_SETTLE_MS });
+  }
+
   // Bound the close: a hung context.close() would otherwise leave this teardown
   // promise unresolved forever, and because getSession() awaits any in-flight
   // teardown for a user, every future request for that user would block behind
@@ -1753,7 +1762,7 @@ async function getSession(userId, { trace = false, firstUrl } = {}) {
       }
       // A saved origin an extension will not let Playwright restore is dropped rather than failing every tab. Only
       // firstUrl's origin is restored before the context is returned; the others follow in the background.
-      const context = await newContextRestoringStorage(b, contextOptions, { userId: key, log, firstUrl });
+      const context = guardStorageState(await newContextRestoringStorage(b, contextOptions, { userId: key, log, firstUrl }));
       // The profile's grants go on before the context is handed out; a session that cannot have them is not made.
       const grants = permissionsForSession(CONFIG.profilePermissions, key, { derived: !!derivedOptions });
       if (grants.length) {
