@@ -62,7 +62,7 @@
 import { resolveVncConfig, startWatcher } from './vnc-launcher.js';
 import { requireAuth } from '../../lib/auth.js';
 import { removeXvfbDisplayFiles } from '../../lib/tmp-cleanup.js';
-import { xvfbServerEnv } from '../../lib/xvfb-env.js';
+import { xvfbDisplayArgs, xvfbServerEnv } from '../../lib/xvfb-env.js';
 
 // A desktop keeps a panel, so a maximised window is shorter than the screen and screen.avail* is short of screen.*.
 // A window filling the whole screen with avail == screen reads as headless (CreepJS noTaskbar, hasVvpScreenRes).
@@ -104,16 +104,17 @@ export async function register(app, ctx, pluginConfig = {}) {
       return xvfbServerEnv();
     }
 
-    // camoufox's VirtualDisplay reads xvfbArgs (camoufox-js read xvfb_args): the VNC display's size.
+    // camoufox's VirtualDisplay reads xvfbArgs (camoufox-js read xvfb_args): the VNC display's size, after the display
+    // number CAMOFOX_XVFB_MIN_DISPLAY sets (lib/xvfb-env.js).
     get xvfbArgs() {
       const args = super.xvfbArgs;
       const idx = args.indexOf('0');
       if (idx > 0 && args[idx - 1] === '-screen') {
         const patched = [...args];
         patched[idx + 1] = resolution;
-        return patched;
+        return [...xvfbDisplayArgs(), ...patched];
       }
-      return args;
+      return [...xvfbDisplayArgs(), ...args];
     }
 
     kill() {

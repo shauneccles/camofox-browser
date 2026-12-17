@@ -35,6 +35,13 @@ function screenGeometry(pid) {
   return argv[argv.indexOf('-screen') + 2];
 }
 
+// The display Xvfb was given by number (CAMOFOX_XVFB_MIN_DISPLAY), or null when -displayfd chose it.
+function displayArg(pid) {
+  const argv = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+  const named = argv.find((a) => /^:\d+$/.test(a));
+  return named ? Number(named.slice(1)) : null;
+}
+
 function environKeys(pid) {
   return fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean).map((kv) => kv.split('=')[0]).sort();
 }
@@ -62,9 +69,12 @@ async function waitForServer(port) {
 // any other way than closing the browser (SIGKILL from a test runner, the shutdown watchdog, a crash) takes its
 // Xvfb with it: camoufox spawns it through setpriv --pdeathsig. camoufox-js did not, and left it running for good.
 describeLinux('Xvfb does not outlive its server', () => {
+  // The display number Xvfb takes, at or above CAMOFOX_XVFB_MIN_DISPLAY when it is set, and -displayfd's choice otherwise.
   const cases = [
     ['the default display', {}, '1280x720x24'],
     ['the VNC plugin display', { ENABLE_VNC: '1' }, '1920x1080x24'],
+    ['the default display from CAMOFOX_XVFB_MIN_DISPLAY', { CAMOFOX_XVFB_MIN_DISPLAY: '99' }, '1280x720x24'],
+    ['the VNC plugin display from CAMOFOX_XVFB_MIN_DISPLAY', { ENABLE_VNC: '1', CAMOFOX_XVFB_MIN_DISPLAY: '99' }, '1920x1080x24'],
   ];
 
   test.each(cases)('a SIGKILLed server takes %s with it', async (_name, extraEnv, geometry) => {
@@ -87,6 +97,8 @@ describeLinux('Xvfb does not outlive its server', () => {
         expect(environKeys(pid)).toEqual(['HOME', 'LIBGL_ALWAYS_SOFTWARE', 'PATH', '__GLX_VENDOR_LIBRARY_NAME']);
         // The display has the size camofox asks for, not camoufox's default 1x1x24.
         expect(screenGeometry(pid)).toBe(geometry);
+        if (extraEnv.CAMOFOX_XVFB_MIN_DISPLAY) expect(displayArg(pid)).toBeGreaterThanOrEqual(Number(extraEnv.CAMOFOX_XVFB_MIN_DISPLAY));
+        else expect(displayArg(pid)).toBeNull();
       }
 
       server.kill('SIGKILL');

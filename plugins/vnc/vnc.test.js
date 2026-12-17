@@ -194,6 +194,24 @@ describe('vnc plugin', () => {
     expect(args.slice(args.indexOf('-screen'), args.indexOf('-screen') + 3)).toEqual(['-screen', '0', '1920x1080x24']);
   });
 
+  test('names the display first when CAMOFOX_XVFB_MIN_DISPLAY sets one, and leaves it to Xvfb when not', async () => {
+    const { VirtualDisplay } = await import('camoufox');
+    await register(mockApp, { ...ctx, VirtualDisplay }, { enabled: true, resolution: '1920x1080' });
+    const before = process.env.CAMOFOX_XVFB_MIN_DISPLAY;
+    try {
+      delete process.env.CAMOFOX_XVFB_MIN_DISPLAY;
+      expect(ctx.createVirtualDisplay().xvfbArgs[0]).toBe('-screen');
+      process.env.CAMOFOX_XVFB_MIN_DISPLAY = '99';
+      const args = ctx.createVirtualDisplay().xvfbArgs;
+      expect(args[0]).toMatch(/^:\d+$/);
+      expect(Number(args[0].slice(1))).toBeGreaterThanOrEqual(99);
+      expect(args.slice(args.indexOf('-screen'), args.indexOf('-screen') + 3)).toEqual(['-screen', '0', '1920x1080x24']);
+    } finally {
+      if (before === undefined) delete process.env.CAMOFOX_XVFB_MIN_DISPLAY;
+      else process.env.CAMOFOX_XVFB_MIN_DISPLAY = before;
+    }
+  });
+
   test('removes display files only after its Xvfb process exits', async () => {
     await register(mockApp, ctx, { enabled: true });
     const display = ctx.createVirtualDisplay();

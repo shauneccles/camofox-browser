@@ -71,7 +71,7 @@ import { createVirtualDisplayRegistry } from './lib/plugin-capabilities.js';
 import { killProcessIds } from './lib/browser-processes.js';
 import { createHealthProbe } from './lib/health-probe.js';
 import { typeKeys } from './lib/typing-rhythm.js';
-import { xvfbServerEnv } from './lib/xvfb-env.js';
+import { xvfbDisplayArgs, xvfbServerEnv } from './lib/xvfb-env.js';
 import { parseTabViewport, parseScreenshotOptions, captureCapabilities } from './lib/capture-options.js';
 import { evaluateWorldError, sourceForWorld } from './lib/evaluate-world.js';
 import { getUserPersistencePaths } from './lib/persistence.js';
@@ -1190,15 +1190,16 @@ class DefaultVirtualDisplay extends VirtualDisplay {
 
   // camoufox's VirtualDisplay reads xvfbArgs; camoufox-js read xvfb_args, and an override of that name is never
   // called, which left Xvfb at camoufox's 1x1x24.
+  // The display number comes first when CAMOFOX_XVFB_MIN_DISPLAY sets one (lib/xvfb-env.js).
   get xvfbArgs() {
     const args = super.xvfbArgs;
     const idx = args.indexOf('0');
     if (idx > 0 && args[idx - 1] === '-screen') {
       const patched = [...args];
       patched[idx + 1] = DEFAULT_VIRTUAL_DISPLAY_RESOLUTION;
-      return patched;
+      return [...xvfbDisplayArgs(), ...patched];
     }
-    return args;
+    return [...xvfbDisplayArgs(), ...args];
   }
 
   kill() {
